@@ -49,7 +49,7 @@ static class HearBoth
 
     sealed class Sound
     {
-        public string Id, Name; public int Pid; public IChannelAudioVolume Vol; public float Peak;
+        public string Id, Name; public int Pid; public IChannelAudioVolume Vol; public IMeter Meter; public float Peak;
         public float[] Get() { int n; Vol.GetChannelCount(out n); var v = new float[n]; for (int i = 0; i < n; i++) Vol.GetChannelVolume(i, out v[i]); return v; }
         public void Set(float[] v) { for (int i = 0; i < v.Length; i++) Vol.SetChannelVolume(i, v[i], IntPtr.Zero); }
     }
@@ -81,7 +81,7 @@ static class HearBoth
         for (int i = 0; i < n; i++) try
         {
             object o; e.GetSession(i, out o); var c = (IAudioSessionControl2)o;
-            var s = new Sound { Vol = (IChannelAudioVolume)o }; string shown;
+            var s = new Sound { Vol = (IChannelAudioVolume)o, Meter = (IMeter)o }; string shown;
             c.GetSessionInstanceIdentifier(out s.Id); c.GetProcessId(out s.Pid); c.GetDisplayName(out shown); ((IMeter)o).GetPeakValue(out s.Peak);
             try { s.Name = Process.GetProcessById(s.Pid).ProcessName; } catch { s.Name = "pid " + s.Pid; }
             if (!string.IsNullOrEmpty(shown)) s.Name += " \"" + shown + "\"";
@@ -135,6 +135,58 @@ static class HearBoth
         foreach (var s in all) Say("  " + (phone.Contains(s) ? "phone? " : "pc     ") + s.Name + "  level " + s.Peak.ToString("0.000") + "  ears " + string.Join("/", s.Get().Select(x => x.ToString("0.##"))));
     }
 
+    // ---- where does it stutter? Dropouts in the phone's sound as it reaches this PC, and whether a PC app plays the same sound.
+    // Real sound is hardly ever exactly 0, so a short run of zeros between sound is a hole in what the phone delivered.
+    internal sealed class Holes
+    {
+        public int Count; public double LostMs, HeardMs; double zeroFrom = -1, last = -1; bool heard;
+        public void Add(double ms, float peak)
+        {
+            if (peak > 0)
+            {
+                if (heard && zeroFrom >= 0) { double gap = ms - zeroFrom; if (gap >= 20 && gap <= 1500) { Count++; LostMs += gap; } }
+                if (last >= 0 && zeroFrom < 0) HeardMs += ms - last;
+                heard = true; zeroFrom = -1;
+            }
+            else if (zeroFrom < 0) zeroFrom = ms;
+            last = ms;
+        }
+    }
+    internal static double Alike(List<float> a, List<float> b)      // 1 = the two go up and down together, 0 = unrelated
+    {
+        if (a.Count < 50) return 0;
+        double ma = a.Average(), mb = b.Average(), ab = 0, aa = 0, bb = 0;
+        for (int i = 0; i < a.Count; i++) { double x = a[i] - ma, y = b[i] - mb; ab += x * y; aa += x * x; bb += y * y; }
+        return aa < 1e-9 || bb < 1e-9 ? 0 : ab / Math.Sqrt(aa * bb);
+    }
+    static volatile bool measuring;
+    static void Measure()
+    {
+        timeBeginPeriod(1);
+        try
+        {
+            var t = Stopwatch.StartNew(); int round = 0;
+            while (measuring)
+            {
+                var all = Sounds(); var phone = PhoneSounds(all).FirstOrDefault(); var pc = all.Where(s => !PhoneSounds(all).Contains(s)).ToList();
+                if (phone == null) { Thread.Sleep(1000); continue; }
+                var h = new Holes(); var a = new List<float>(); var b = pc.Select(x => new List<float>()).ToList(); double end = t.Elapsed.TotalMilliseconds + 10000, slowest = 0, was = -1;
+                while (measuring && t.Elapsed.TotalMilliseconds < end)
+                {
+                    float v; phone.Meter.GetPeakValue(out v); double ms = t.Elapsed.TotalMilliseconds; h.Add(ms, v); a.Add(v);
+                    for (int i = 0; i < pc.Count; i++) { pc[i].Meter.GetPeakValue(out v); b[i].Add(v); }
+                    if (was >= 0) slowest = Math.Max(slowest, ms - was); was = ms; Thread.Sleep(5);
+                }
+                string same = string.Join(", ", pc.Select((x, i) => new { x.Name, R = Alike(a, b[i]) }).Where(x => x.R > 0.3).Select(x => x.Name + " " + x.R.ToString("0.00")));
+                Say("  [measure " + ++round + "] phone sound arriving: " + h.Count + " dropouts, " + (int)h.LostMs + " ms lost, " + (h.HeardMs / 1000).ToString("0.0") + " s of sound; PC apps playing the same sound: " + (same == "" ? "none" : same) + "; slowest sample " + (int)slowest + " ms");
+            }
+        }
+        catch (Exception ex) { Say("  measuring stopped: " + ex.Message); }
+        finally { timeEndPeriod(1); }
+    }
+    [DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
+    [DllImport("winmm.dll")] static extern int timeEndPeriod(int ms);
+
     // ---- the phone
     static T Wait<T>(WF.IAsyncOperation<T> op, int seconds)
     {
@@ -172,6 +224,7 @@ static class HearBoth
             }
             Say("CONNECTED. Play music on the iPhone AND a video on the PC.");
             Say("Keys:  S = one AirPod each   B = both in both ears   L = list sounds   Q = finish");
+            measuring = true; var meter = new Thread(Measure) { IsBackground = true }; meter.Start();
             var next = DateTime.Now.AddSeconds(5);
             while (true)
             {
@@ -183,8 +236,8 @@ static class HearBoth
                 else if (k == ConsoleKey.L) List();
                 else if (k == ConsoleKey.Q) break;
             }
-            Both();
-            foreach (var q in new[] { "Did you hear the iPhone and the PC at the same time? ", "Any stutter or dropouts? ", "How late was the iPhone's sound (none / a bit / a lot)? ", "With S, was each one in its own ear? " })
+            measuring = false; meter.Join(3000); Both();
+            foreach (var q in new[] { "Did you hear the iPhone and the PC at the same time? ", "Any stutter or dropouts? ", "How late was the iPhone's sound (none / a bit / a lot)? ", "After disconnecting the AirPods on the iPhone, was the stutter gone / better / the same / worse? ", "Did you hear the phone's sound doubled, like an echo (yes / no)? " })
             { Console.Write(q); Log("ANSWER " + q + (Console.ReadLine() ?? "")); }
         }
         Say("Finished. The phone is disconnected from this PC's sound.");
@@ -200,6 +253,10 @@ static class HearBoth
         for (int i = 0; i < rate * 3; i++) { short v = (short)(400 * Math.Sin(2 * Math.PI * 440 * i / rate)); w.Write(v); w.Write(v); }
         ms.Position = 0; int bad = 0;
         Action<string, bool> ok = (what, good) => { Say((good ? "ok    " : "FAIL  ") + what); if (!good) bad++; };
+        var h = new Holes(); for (int i = 0; i < 1000; i++) h.Add(i * 5, i < 20 || (i >= 200 && i < 220) || (i >= 500 && i < 510) || i == 700 || i > 900 ? 0 : 0.1f);
+        ok("counts dropouts, not the silence before and after: " + h.Count + ", " + (int)h.LostMs + " ms", h.Count == 2 && Math.Abs(h.LostMs - 150) < 1);
+        var up = Enumerable.Range(0, 200).Select(i => (float)Math.Abs(Math.Sin(i * 0.7))).ToList(); var other = Enumerable.Range(0, 200).Select(i => (float)(i * 7919 % 101) / 101).ToList();
+        ok("tells the same sound from a different one", Alike(up, up.Select(x => x * 0.5f).ToList()) > 0.99 && Math.Abs(Alike(up, other)) < 0.3);
         using (var p = new System.Media.SoundPlayer(ms))
         {
             p.Play(); Thread.Sleep(900);
