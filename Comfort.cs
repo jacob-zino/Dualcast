@@ -76,7 +76,7 @@ partial class App
     void ShareTick(DateTime now, bool here, bool playing, bool busy)
     {
         if (here || !linkedHere) awaySince = DateTime.MinValue; else if (awaySince == DateTime.MinValue) awaySince = now;
-        if (!TwoHost) return;                                     // without two-host mode the ordinary hand-back does this
+        if (!TwoHost || MixOn) return;                            // without two-host mode the ordinary hand-back does this
         var since = lastSound > connectedAt ? lastSound : connectedAt; if (awaySince > since) since = awaySince;
         bool call = micCallApp != null || (now - lastMicCall).TotalSeconds < 30;
         if (!ShouldLetGo(Shared, linkedHere, !here, pinned, busy, playing, call, (now - since).TotalSeconds, releaseAfter > 0 ? releaseAfter : double.MaxValue)) return;

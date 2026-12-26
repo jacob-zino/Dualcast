@@ -373,6 +373,28 @@ partial class App
         ok("options do what they say", off3 && p.hfMode == "auto");
         p.popup.ShowNear(false); bool stays = !p.popup.IsVisible; p.popup.Left = -5000; p.popup.ShowNear(true); ok("pop-ups off: only comes when you ask", stays && p.popup.IsVisible); p.popup.Close(); p.SetOption("popups", true);
 
+        // hear both
+        ok("hear both: the AirPods first, then the iPhone", MixNext(1, false, false, 5, 0) == "" && MixNext(1, true, false, 5, 0) == "" && MixNext(1, true, true, 5, 0) == "phone" && MixNext(1, false, false, 21, 0) == "nopods");
+        ok("hear both: off when the AirPods leave, not for a hiccup", MixNext(3, false, true, 60, 2) == "" && MixNext(3, false, true, 60, 4) == "gone" && MixNext(3, true, true, 9999, 0) == "" && MixNext(0, false, false, 9999, 9999) == "");
+        ok("hear both: no hand-back by itself, and as before without it", !MayHandBack(true, true, false, false, false, true) && MayHandBack(true, true, false, false, false, false) && !MayHandBack(true, true, false, true, false, false) && !MayHandBack(true, true, false, false, true, false));
+        Func<App, string> did = a => { string s = string.Join(" ", a.mixDid); a.mixDid.Clear(); return s; };
+        Func<App> mix = () => { var a = make(0x2027); a.mac = A; a.EnsurePair(A, 0x2027).Paired = true; a.popup.previewing = true; a.ToggleMix(); return a; };
+        var mixT = DateTime.Now; p = mix(); p.MixTick(mixT, false); p.MixTick(mixT, false); string mx1 = did(p); p.podsActive = true; p.MixTick(mixT, true); p.MixTick(mixT, true); string mx2 = did(p); p.PhoneOpened(p.mixGen, "Success", null, null);
+        string mst; System.Windows.Media.Color mdc; p.wasConnected = true; p.Status(out mst, out mdc); bool mx3 = p.mixStep == 3 && mst == "Hearing your iPhone and this PC"; p.ToggleMix();
+        ok("hear both, start to finish: " + mx1 + ", " + mx2 + ", off", mx1 == "take" && mx2 == "open" && mx3 && did(p) == "close" && !p.MixOn);
+        p = mix(); p.podsActive = true; p.MixTick(mixT, true); ok("hear both: AirPods already here: only the iPhone is connected", did(p) == "open"); int oldGen = p.mixGen; p.ToggleMix(); p.PhoneOpened(oldGen, "Success", null, null); ok("switched off while connecting: stays off", !p.MixOn);
+        p = mix(); p.podsActive = true; p.MixTick(mixT, true); p.PhoneOpened(p.mixGen, "nophone", null, null); p.Status(out mst, out mdc); ok("no iPhone paired: off, and says so: " + mst, !p.MixOn && mst == "Pair your iPhone with this PC first");
+        ok("says what to do for each problem", new[] { "RequestTimedOut", "DeniedBySystem", "UnknownFailure" }.Select(PhoneProblem).Distinct().Count() == 3);
+        p = mix(); p.podsActive = true; p.MixTick(mixT, true); p.PhoneOpened(p.mixGen, "Success", null, null); p.busyAct = true; p.Act(false, "manual"); ok("sending the AirPods back switches it off", !p.MixOn);
+        p = mix(); p.podsActive = true; p.MixTick(mixT, true); p.PhoneOpened(p.mixGen, "Success", null, null); p.MixTick(mixT.AddSeconds(2), false); bool mx4 = p.MixOn; p.MixTick(mixT.AddSeconds(5), false); ok("so does the AirPods leaving", mx4 && !p.MixOn);
+        p = mix(); p.mac = B; p.MixTick(mixT, true); ok("and picking another pair", !p.MixOn);
+        p = make(0x2027); p.mac = A; p.bt = Bt.Off; p.ToggleMix(); ok("Bluetooth off: doesn't start", !p.MixOn && p.mixNote == "Turn on Bluetooth first");
+        p = two2(); p.link.AapOpen = true; p.lastAapOpen = true; hostsAre(p, new[] { p.selfMac, PH2 }); says(p, 0x06, 1); p.lastSound = q0; p.mixStep = 3; ops.Clear(); p.QuietTick(q0, true, false, false); p.players = 1; p.QuietTick(q0.AddSeconds(500), true, false, false); System.Threading.Thread.Sleep(50); ok("hear both, two-host mode: a quiet PC says and gives nothing", ops.Count == 0);
+        p = make(0x2027); p.mac = A; p.selfMac = "00:00:00:00:00:01"; p.EnsurePair(A, 0x2027); foreach (var hx in new[] { H1, H2 }) { p.aap.Connected = new List<string> { p.selfMac, hx }; p.NoteHosts(); }
+        says(p, 0x06, 1); p.linkedHere = true; p.connectedAt = p.lastSound = q0.AddSeconds(-500); p.mixStep = 3; p.ShareTick(q0, true, false, false); ok("hear both, shared pair: not let go", p.Shared && p.lastActionKind == "");
+        var ew = AudioActivity.ReadEars(new[] { AudioActivity.EarLine("app|x", new[] { 0.5f, 1f }), "broken", "a,b|bad" }); ok("one AirPod each: what each app had is kept", ew.Count == 1 && ew["app|x"].SequenceEqual(new[] { 0.5f, 1f }) && AudioActivity.OneEar(ew["app|x"], 0).SequenceEqual(new[] { 0.5f, 0f }) && AudioActivity.OneEar(ew["app|x"], 1).SequenceEqual(new[] { 0f, 1f }));
+        string mdir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podpc-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(mdir); var ms1 = new App { dir = mdir, mac = A, mixEach = true }; ms1.SaveSettings(); var ms2 = new App { dir = mdir }; ms2.LoadSettings(); ok("one AirPod each is remembered", ms2.mixEach); try { System.IO.Directory.Delete(mdir, true); } catch { }
+
         string acc = new Popup().CheckAccess();
         ok("keyboard and screen readers (things to press per page): " + acc, !acc.Contains("page 0:") && !acc.Contains("NO") && !acc.Contains("CAN'T") && acc.EndsWith("mic On, then Off, esc to page 1, esc to page 0"));
 

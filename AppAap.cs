@@ -335,7 +335,7 @@ partial class App
     }
     void QuietTick(DateTime now, bool here, bool playing, bool busy)
     {
-        if (!TwoHost || !here) { toldQuiet = false; routeSince = DateTime.MinValue; return; }
+        if (!TwoHost || !here || MixOn) { toldQuiet = false; routeSince = DateTime.MinValue; return; }
         if (routeSince == DateTime.MinValue) routeSince = now;
         if (playing || micCallApp != null || (now - lastMicCall).TotalSeconds < 30) { toldQuiet = false; players = -1; return; }
         double quiet = (now - (lastSound > routeSince ? lastSound : routeSince)).TotalSeconds;

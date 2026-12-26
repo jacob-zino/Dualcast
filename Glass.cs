@@ -580,7 +580,7 @@ partial class Popup : Window
             sn.SavePreview(System.IO.Path.Combine(dir, "11-settings-basic" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
             var hb = new Popup(); hb.SetLightForPreview(lt); hb.previewing = true; hb.SetSettings(false, false, 3); hb.SetNotes("Off until you've used these on this PC once.", "Xbox Wireless Controller", "Studio pair"); hb.OpenSettings(true);
             hb.SavePreview(System.IO.Path.Combine(dir, "13-settings-controller" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
-            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, false, true); mo.ShowPage(4);
+            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, false, true, true, true); mo.ShowPage(4);
             mo.SavePreview(System.IO.Path.Combine(dir, "17-more" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "", wb);
             var of = new Popup(); of.SetLightForPreview(lt); of.previewing = true; of.ShowOffer("Tell you about new versions?", "PodPC would ask GitHub once a day. It sends nothing about you, and never installs anything by itself.", "Yes please", "No thanks", null, null);
             of.SavePreview(System.IO.Path.Combine(dir, "18-updates-question" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "", wb);
