@@ -1,7 +1,9 @@
 // HearBoth.exe - Phase 1 test, not part of the app: can this PC play the iPhone's sound and its own through the AirPods?
 //   HearBoth.exe              connect the phone; S = one AirPod each, B = both in both ears, L = list sounds, Q = quit
+//   HearBoth.exe --auto 40    connect, measure for 40 s and stop: no keys, no questions
 //   HearBoth.exe --list       list phones that can play through this PC, connect nothing
 //   HearBoth.exe --selftest   check the "one AirPod each" part with a quiet tone, no phone needed
+//   HearBoth.exe --tap        which apps are listening to this PC's output? (their level follows a quiet pattern we play)
 //   HearBoth.exe --reset      put every app back to both ears (only needed if this was killed while split)
 // Everything shown is also written to hearboth.log next to the exe.
 using System;
@@ -97,11 +99,11 @@ static class HearBoth
     static readonly int me = Process.GetCurrentProcess().Id;
     static readonly object gate = new object();
 
-    // Our own session if Windows plays the phone inside this process, otherwise whatever appeared after the phone connected.
+    // Windows plays the phone from a svchost whose sound is named "... A2DP SNK"; failing that, whatever appeared after it connected.
     static List<Sound> PhoneSounds(List<Sound> all)
     {
-        var own = all.Where(s => s.Pid == me).ToList();
-        return own.Count > 0 ? own : all.Where(s => !pcSounds.Contains(s.Id)).ToList();
+        var named = all.Where(s => s.Name.Contains("A2DP SNK")).ToList();
+        return named.Count > 0 ? named : all.Where(s => !pcSounds.Contains(s.Id)).ToList();
     }
     static void Keep(Sound s, int channel)
     {
@@ -159,6 +161,17 @@ static class HearBoth
         for (int i = 0; i < a.Count; i++) { double x = a[i] - ma, y = b[i] - mb; ab += x * y; aa += x * x; bb += y * y; }
         return aa < 1e-9 || bb < 1e-9 ? 0 : ab / Math.Sqrt(aa * bb);
     }
+    // The same, trying up to 600 ms either way. lag > 0: b comes after a.
+    internal static double AlikeShifted(List<float> a, List<float> b, double msPerSample, out int lagMs)
+    {
+        int max = (int)(600 / msPerSample), at = 0; double best = 0;
+        for (int d = -max; d <= max; d++)
+        {
+            int n = a.Count - Math.Abs(d); if (n < 200) continue;
+            double x = Alike(a.GetRange(d < 0 ? -d : 0, n), b.GetRange(d > 0 ? d : 0, n)); if (x > best) { best = x; at = d; }
+        }
+        lagMs = (int)Math.Round(at * msPerSample); return best;
+    }
     static volatile bool measuring;
     static void Measure()
     {
@@ -170,14 +183,15 @@ static class HearBoth
             {
                 var all = Sounds(); var phone = PhoneSounds(all).FirstOrDefault(); var pc = all.Where(s => !PhoneSounds(all).Contains(s)).ToList();
                 if (phone == null) { Thread.Sleep(1000); continue; }
-                var h = new Holes(); var a = new List<float>(); var b = pc.Select(x => new List<float>()).ToList(); double end = t.Elapsed.TotalMilliseconds + 10000, slowest = 0, was = -1;
+                var h = new Holes(); var a = new List<float>(); var b = pc.Select(x => new List<float>()).ToList(); double end = t.Elapsed.TotalMilliseconds + 10000, slowest = 0, was = -1, began = t.Elapsed.TotalMilliseconds;
                 while (measuring && t.Elapsed.TotalMilliseconds < end)
                 {
                     float v; phone.Meter.GetPeakValue(out v); double ms = t.Elapsed.TotalMilliseconds; h.Add(ms, v); a.Add(v);
                     for (int i = 0; i < pc.Count; i++) { pc[i].Meter.GetPeakValue(out v); b[i].Add(v); }
                     if (was >= 0) slowest = Math.Max(slowest, ms - was); was = ms; Thread.Sleep(5);
                 }
-                string same = string.Join(", ", pc.Select((x, i) => new { x.Name, R = Alike(a, b[i]) }).Where(x => x.R > 0.3).Select(x => x.Name + " " + x.R.ToString("0.00")));
+                double per = (was - began) / Math.Max(1, a.Count - 1);
+                string same = string.Join(", ", pc.Select((x, i) => { int lag; double q = AlikeShifted(a, b[i], per, out lag); return new { x.Name, R = q, Lag = lag }; }).Where(x => x.R > 0.4).Select(x => x.Name + " " + x.R.ToString("0.00") + " (" + (x.Lag >= 0 ? "+" : "") + x.Lag + " ms)"));
                 Say("  [measure " + ++round + "] phone sound arriving: " + h.Count + " dropouts, " + (int)h.LostMs + " ms lost, " + (h.HeardMs / 1000).ToString("0.0") + " s of sound; PC apps playing the same sound: " + (same == "" ? "none" : same) + "; slowest sample " + (int)slowest + " ms");
             }
         }
@@ -226,10 +240,12 @@ static class HearBoth
             Say("Keys:  S = one AirPod each   B = both in both ears   L = list sounds   Q = finish");
             measuring = true; var meter = new Thread(Measure) { IsBackground = true }; meter.Start();
             var next = DateTime.Now.AddSeconds(5);
-            while (true)
+            int au = Array.IndexOf(Environment.GetCommandLineArgs(), "--auto"); bool auto = au >= 0;
+            var stopAt = auto ? DateTime.Now.AddSeconds(int.Parse(Environment.GetCommandLineArgs()[au + 1])) : DateTime.MaxValue;
+            while (DateTime.Now < stopAt)
             {
                 if (DateTime.Now > next) { next = DateTime.Now.AddSeconds(10); Say("[" + c.State + "] output " + OutputName()); List(); }
-                if (!Console.KeyAvailable) { Thread.Sleep(50); continue; }
+                if (auto || !Console.KeyAvailable) { Thread.Sleep(50); continue; }
                 var k = Console.ReadKey(true).Key;
                 if (k == ConsoleKey.S) Split();
                 else if (k == ConsoleKey.B) { Both(); Say("BOTH EARS: everything back to normal"); }
@@ -237,7 +253,7 @@ static class HearBoth
                 else if (k == ConsoleKey.Q) break;
             }
             measuring = false; meter.Join(3000); Both();
-            foreach (var q in new[] { "Did you hear the iPhone and the PC at the same time? ", "Any stutter or dropouts? ", "How late was the iPhone's sound (none / a bit / a lot)? ", "After disconnecting the AirPods on the iPhone, was the stutter gone / better / the same / worse? ", "Did you hear the phone's sound doubled, like an echo (yes / no)? " })
+            if (!auto) foreach (var q in new[] { "Did you hear the iPhone and the PC at the same time? ", "Any stutter or dropouts? ", "How late was the iPhone's sound (none / a bit / a lot)? ", "After disconnecting the AirPods on the iPhone, was the stutter gone / better / the same / worse? ", "Did you hear the phone's sound doubled, like an echo (yes / no)? " })
             { Console.Write(q); Log("ANSWER " + q + (Console.ReadLine() ?? "")); }
         }
         Say("Finished. The phone is disconnected from this PC's sound.");
@@ -257,6 +273,7 @@ static class HearBoth
         ok("counts dropouts, not the silence before and after: " + h.Count + ", " + (int)h.LostMs + " ms", h.Count == 2 && Math.Abs(h.LostMs - 150) < 1);
         var up = Enumerable.Range(0, 200).Select(i => (float)Math.Abs(Math.Sin(i * 0.7))).ToList(); var other = Enumerable.Range(0, 200).Select(i => (float)(i * 7919 % 101) / 101).ToList();
         ok("tells the same sound from a different one", Alike(up, up.Select(x => x * 0.5f).ToList()) > 0.99 && Math.Abs(Alike(up, other)) < 0.3);
+        int shift; double sh = AlikeShifted(other.Concat(up).Concat(other).ToList(), Enumerable.Repeat(0.5f, 20).Concat(other).Concat(up).Concat(other).ToList().GetRange(0, 600), 5, out shift); ok("finds how much later a copy plays: " + shift + " ms", shift == 100 && sh > 0.99);
         using (var p = new System.Media.SoundPlayer(ms))
         {
             p.Play(); Thread.Sleep(900);
@@ -270,6 +287,23 @@ static class HearBoth
             p.Stop();
         }
         Say(bad == 0 ? "all passed" : bad + " FAILED"); return bad;
+    }
+    static int Tap()
+    {
+        const int rate = 48000; const int secs = 6; int bytes = rate * 4 * secs; var ms = new MemoryStream(); var w = new BinaryWriter(ms); var rnd = new Random(7);
+        w.Write("RIFF".ToCharArray()); w.Write(36 + bytes); w.Write("WAVEfmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16);
+        w.Write("data".ToCharArray()); w.Write(bytes); double amp = 0;
+        for (int i = 0; i < rate * secs; i++) { if (i % 4800 == 0) amp = rnd.NextDouble() * 500; short v = (short)(amp * Math.Sin(2 * Math.PI * 440 * i / rate)); w.Write(v); w.Write(v); }
+        ms.Position = 0; timeBeginPeriod(1);
+        using (var p = new System.Media.SoundPlayer(ms))
+        {
+            p.Play(); Thread.Sleep(700); var all = Sounds(); var own = all.FirstOrDefault(s => s.Pid == me); if (own == null) { Say("our own sound wasn't found"); return 1; }
+            var rest = all.Where(s => s != own).ToList(); var a = new List<float>(); var b = rest.Select(x => new List<float>()).ToList(); var t = Stopwatch.StartNew();
+            while (t.ElapsedMilliseconds < 4800) { float v; own.Meter.GetPeakValue(out v); a.Add(v); for (int i = 0; i < rest.Count; i++) { rest[i].Meter.GetPeakValue(out v); b[i].Add(v); } Thread.Sleep(5); }
+            Say("our pattern: average level " + a.Average().ToString("0.0000"));
+            for (int i = 0; i < rest.Count; i++) Say("  " + rest[i].Name + ": follows it " + Alike(a, b[i]).ToString("0.00") + ", average level " + b[i].Average().ToString("0.0000"));
+        }
+        timeEndPeriod(1); return 0;
     }
     static string Peaks() { var m = new float[2]; for (int i = 0; i < 10; i++) { var v = OutputPeaks(); for (int c = 0; c < 2 && c < v.Length; c++) m[c] = Math.Max(m[c], v[c]); Thread.Sleep(20); } return m[0].ToString("0.0000") + " / " + m[1].ToString("0.0000"); }
 
@@ -286,12 +320,13 @@ static class HearBoth
         try
         {
             if (args.Contains("--selftest")) return SelfTest();
+            if (args.Contains("--tap")) return Tap();
             if (args.Contains("--reset")) { foreach (var s in Sounds()) s.Set(s.Get().Select(x => 1f).ToArray()); Say("Every app is back in both ears."); return 0; }
             int r = Connect();
-            if (!Console.IsInputRedirected && !args.Contains("--list")) { Console.WriteLine("Press any key to close."); Console.ReadKey(true); }
+            if (!Console.IsInputRedirected && !args.Contains("--list") && !args.Contains("--auto")) { Console.WriteLine("Press any key to close."); Console.ReadKey(true); }
             return r;
         }
-        catch (Exception ex) { Say("FAILED: " + ex); if (!Console.IsInputRedirected) Console.ReadKey(true); return 9; }
+        catch (Exception ex) { Say("FAILED: " + ex); if (!Console.IsInputRedirected && !args.Contains("--auto")) Console.ReadKey(true); return 9; }
     }
     delegate bool CtrlHandler(int type); static CtrlHandler closing;
     [DllImport("kernel32.dll")] static extern bool SetConsoleCtrlHandler(CtrlHandler h, bool add);
