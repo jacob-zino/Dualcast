@@ -261,7 +261,7 @@ class SettingRow
 
 partial class Popup : Window
 {
-    public event Action PrimaryClicked, ReportClicked, TeachClicked;
+    public event Action PrimaryClicked, BothClicked, ReportClicked, TeachClicked;
     public event Action<bool> AutoSwitched, SmartSwitched;
     public event Action<int> ModeClicked;          // 1 off, 2 noise cancellation, 3 transparency, 4 adaptive
 
@@ -270,6 +270,8 @@ partial class Popup : Window
     readonly ClickBorder[] modeBtn = new ClickBorder[4];
     readonly TextBlock[] modeTxt = new TextBlock[4];
     bool modesOn; int modeShown = -1;
+
+    SettingRow bothRow; bool bothOn; readonly Border bothBox = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(16, 0, 14, 0), Margin = new Thickness(0, 0, 0, 14) };
 
     const double GW = 388;   // card width (DIP)
     const double M = 36;     // transparent margin for the shadow
@@ -284,7 +286,6 @@ partial class Popup : Window
     readonly TextBlock title = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold };
     readonly TextBlock status = new TextBlock { FontSize = 13 };
     readonly Ellipse dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(1, 1, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-    readonly TextBlock hint = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 9, 0, 0) };
     readonly ClickBorder gear = RoundButton("\uE713", 14, "Settings"), btn = new ClickBorder();
     readonly TextBlock btnText = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     readonly Tile left, right, caseT;
@@ -367,16 +368,18 @@ partial class Popup : Window
         modesBg.Margin = new Thickness(0, 0, 0, 14); modesBg.Visibility = Visibility.Collapsed;
         stack.Children.Add(modesBg);
         BuildLinks(); stack.Children.Add(linksRow);
+        // hear both: the iPhone and this PC at once (the first line of the card says how it's going)
+        bothRow = new SettingRow("Hear both", on => { if (BothClicked != null) BothClicked(); });
+        bothBox.Child = bothRow.Root; stack.Children.Add(bothBox);
         // button
         btn.Height = 40; btn.CornerRadius = new CornerRadius(20); btn.Cursor = Cursors.Hand; btn.BorderThickness = new Thickness(1);
         BuildIndicator();
         var bc = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         bc.Children.Add(ind); bc.Children.Add(btnText);
-        btn.Child = bc; Access.Button(btn, "Use on this PC", 20);
+        btn.Child = bc; Access.Button(btn, "Use on this PC", 20); btn.ToolTip = "Ctrl+Alt+A";
         btn.MouseLeftButtonUp += delegate { if (PrimaryClicked != null) PrimaryClicked(); };
         Press(btn);
         stack.Children.Add(btn);
-        stack.Children.Add(hint);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(newText, System.Windows.Automation.AutomationLiveSetting.Polite);
         Title = "Dualcast"; KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
@@ -490,7 +493,7 @@ partial class Popup : Window
     {
         previewing = true;
         glassLayer.Background = Brushes.Transparent; shadowLayer.Background = null;
-        Render(PreviewTitle, statusText, Green, s, s != null ? s.Case : -1, statusText.StartsWith("Connected"), true, "Ctrl + Alt + A to switch");
+        Render(PreviewTitle, statusText, Green, s, s != null ? s.Case : -1, statusText.StartsWith("Connected") || statusText.StartsWith("Hearing"), true);
         double W = GW + 2 * M;
         outer.Measure(new Size(W, double.PositiveInfinity));
         double H = outer.DesiredSize.Height;
@@ -568,8 +571,8 @@ partial class Popup : Window
             foreach (bool pc in new[] { true, false })
             {
                 var tw = new Popup(); tw.SetLightForPreview(lt); tw.SetModes(true, 4, false, true); tw.PrimaryLabel = pc ? "Send back to iPhone" : "Use on this PC";
-                tw.SetLinks(pc ? "Sam\u2019s iPhone" : "Samantha\u2019s work iPhone 17 Pro", "iPhone", pc, pc ? "Playing" : "Connected", pc ? "Connected" : "Playing");
-                tw.SavePreview(System.IO.Path.Combine(dir, "21-two-devices-" + (pc ? "pc" : "phone") + sfx + ".png"), st(78, true, 77, true, 50, false, false), pc ? "Connected to this PC" : "On your iPhone \u00B7 ready here too", wb);
+                tw.SetBoth(pc); tw.SetLinks(pc ? "Sam\u2019s iPhone" : "Samantha\u2019s work iPhone 17 Pro", "iPhone", pc, pc ? "Playing" : "Connected", pc ? "Connected" : "Playing");
+                tw.SavePreview(System.IO.Path.Combine(dir, "21-two-devices-" + (pc ? "pc" : "phone") + sfx + ".png"), st(78, true, 77, true, 50, false, false), pc ? "Hearing your iPhone and this PC" : "On your iPhone \u00B7 ready here too", wb);
             }
             var bd0 = new Popup(); bd0.SetLightForPreview(lt);
             bd0.SavePreview(System.IO.Path.Combine(dir, "12-bluetooth" + sfx + ".png"), null, "Bluetooth isn't working", wb);
@@ -580,7 +583,7 @@ partial class Popup : Window
             sn.SavePreview(System.IO.Path.Combine(dir, "11-settings-basic" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
             var hb = new Popup(); hb.SetLightForPreview(lt); hb.previewing = true; hb.SetSettings(false, false, 3); hb.SetNotes("Off until you've used these on this PC once.", "Xbox Wireless Controller", "Studio pair"); hb.OpenSettings(true);
             hb.SavePreview(System.IO.Path.Combine(dir, "13-settings-controller" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
-            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, true, true, true); mo.ShowPage(4);
+            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, true, true); mo.ShowPage(4);
             mo.SavePreview(System.IO.Path.Combine(dir, "17-more" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "", wb);
             var bo = new Popup(); bo.SetLightForPreview(lt); bo.PrimaryLabel = "Turn on Bluetooth";
             bo.SavePreview(System.IO.Path.Combine(dir, "19-bluetooth-off" + sfx + ".png"), null, "Bluetooth is off", wb);
@@ -682,7 +685,7 @@ partial class Popup : Window
     }
     public string PrimaryLabel;
 
-    public void Render(string titleText, string statusText, Color dotColor, PodState s, int lastCaseVal, bool isOnPc, bool isAuto, string hintText)
+    public void Render(string titleText, string statusText, Color dotColor, PodState s, int lastCaseVal, bool isOnPc, bool isAuto)
     {
         title.Text = titleText;
         if (status.Text != statusText)
@@ -692,7 +695,6 @@ partial class Popup : Window
             if (IsVisible) status.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromMilliseconds(220)));
         }
         lastDot = dotColor; dot.Fill = new SolidColorBrush(dotColor);
-        hint.Text = hintText;
         lastS = s; lastCase = lastCaseVal; onPc = isOnPc; auto = isAuto;
         UpdateValues();
     }
@@ -701,7 +703,7 @@ partial class Popup : Window
     {
         var s = lastS;
         Brush fg = Fg, fg2 = Fg2, tr = Track;
-        title.Foreground = fg; status.Foreground = fg2; hint.Foreground = fg2; hint.Opacity = 0.8;
+        title.Foreground = fg; status.Foreground = fg2;
         int caseVal = s != null && s.Case >= 0 ? s.Case : lastCase;
         // A bud in the case isn't the one broadcasting, so its battery is often missing from the advert:
         // show the last level we knew, faded, rather than a dash.
@@ -767,7 +769,15 @@ partial class Popup : Window
             new GradientStop(Color.FromArgb(0x70, 255, 255, 255), 1) }, new Point(0, 0), new Point(1, 1));
     }
 
-    void ApplyTheme() { UpdateValues(); UpdateModes(); UpdateLinks(); UpdateSettings(false); if (page == 2 && !Editing) DrawDevices(); PaintNew(); PaintClose(); UpdateMore(false); }
+    void ApplyTheme() { UpdateValues(); UpdateModes(); UpdateBoth(false); UpdateLinks(); UpdateSettings(false); if (page == 2 && !Editing) DrawDevices(); PaintNew(); PaintClose(); UpdateMore(false); }
+
+    public void SetBoth(bool on) { if (on != bothOn) { bothOn = on; UpdateBoth(IsVisible && !previewing); } }
+    public string BothKey { set { bothRow.Root.ToolTip = value; } }      // only a shortcut that Windows gave us
+    void UpdateBoth(bool animate)
+    {
+        bothBox.Background = new SolidColorBrush(light ? Color.FromArgb(0x7A, 255, 255, 255) : Color.FromArgb(0x18, 255, 255, 255));
+        bothRow.Set(bothOn, true, "Your iPhone and this PC at the same time.", Fg, Fg2, light, animate);
+    }
 
     public void SetModes(bool show, int mode, bool offOk, bool adaptiveOk)
     {
@@ -883,11 +893,11 @@ partial class Popup : Window
     {
         var log = new System.Collections.Generic.List<string>();
         AutoSwitched += on => log.Add("auto " + on); SmartSwitched += on => log.Add("smart " + on);
-        ReportClicked += () => log.Add("report"); ModeClicked += m => log.Add("mode " + m);
+        ReportClicked += () => log.Add("report"); ModeClicked += m => log.Add("mode " + m); BothClicked += () => log.Add("both");
         Action<UIElement> click = e => e.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
         SetModes(true, 2, false, true); SetSettings(true, false, 1);
         Left = Top = -5000; Opacity = 0; Show(); UpdateLayout(); double h = ActualHeight;
-        click(modeBtn[3]);
+        click(modeBtn[3]); click(bothRow.Root); log.Add(bothRow.On ? "ON BEFORE IT IS" : "waits"); SetBoth(true); log.Add(bothRow.On ? "on" : "NOT ON");
         click(gear); UpdateLayout(); log.Add(settingsOpen && setPane.IsVisible && !mainPane.IsVisible ? "open" : "NOT OPEN");
         log.Add(Math.Abs(ActualHeight - h) < 1 ? "same size" : "size " + h + " -> " + ActualHeight);
         click(autoRow.Root); click(smartRow.Root); click(reportLink);

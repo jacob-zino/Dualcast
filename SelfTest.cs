@@ -56,7 +56,7 @@ partial class App
         ok("Smart listening: Pro 3 yes, AirPods 3 no", make(0x2027).SmartState == 1 && make(0x2013).SmartState == 0);
         p = make(0x2027); p.serviceUp = false; ok("without the hand-over service it says so", p.SmartState == 2);
         string ui = new Popup().ClickThrough();
-        ok("settings page: " + ui, ui == "mode 4, open, same size, auto False, smart True, report, shows false/true, closed");
+        ok("settings page: " + ui, ui == "mode 4, both, waits, on, open, same size, auto False, smart True, report, shows false/true, closed");
 
         // this PC's own Bluetooth
         Func<string, double, double, bool, string> bs = (s, gone, moving, off) => BluetoothState(s, gone, moving, off).ToString();

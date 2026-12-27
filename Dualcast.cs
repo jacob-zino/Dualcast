@@ -818,7 +818,7 @@ partial class App
         popup = new Popup(); popup.SetModel(model);
         if (OverEar) popup.SetOverEar(true, Current != null ? ColourOf(Current) : colour);
         popup.ModeClicked += md => SetListeningMode(md);
-        popup.PrimaryClicked += () => Toggle(true); popup.LinkClicked += pc => PickLink(pc);
+        popup.PrimaryClicked += () => Toggle(true); popup.LinkClicked += pc => PickLink(pc); popup.BothClicked += ToggleMix;
         popup.AutoSwitched += on => { auto = on; autoUnset = false; SaveSettings(); Log("auto-switch " + (auto ? "on" : "off")); RenderPopup(); RefreshTray(); };
         popup.SmartSwitched += on => SetSmart(on);
         popup.ReportClicked += () => { popup.FadeOut(); ShowReport(); };
@@ -842,11 +842,16 @@ partial class App
             HwndSource.FromHwnd(h).AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
             { if (msg == 0x0312 && wp.ToInt32() == 2) { NextMode(); handled = true; } return IntPtr.Zero; });
         else Log("hotkey Ctrl+Alt+N unavailable");
-        // Ctrl+Alt+M : hear both
-        if (Native.RegisterHotKey(h, 3, 0x0002 | 0x0001 | 0x4000, 0x4D))
-            HwndSource.FromHwnd(h).AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
-            { if (msg == 0x0312 && wp.ToInt32() == 3) { ToggleMix(); handled = true; } return IntPtr.Zero; });
-        else Log("hotkey Ctrl+Alt+M unavailable");
+        // Ctrl+Alt+M : hear both, or Ctrl+Alt+B if another program has that one
+        foreach (char k in "MB")
+            if (Native.RegisterHotKey(h, 3, 0x0002 | 0x0001 | 0x4000, k))
+            {
+                bothKey = "Ctrl+Alt+" + k; popup.BothKey = bothKey;
+                HwndSource.FromHwnd(h).AddHook((IntPtr hw, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+                { if (msg == 0x0312 && wp.ToInt32() == 3) { ToggleMix(); handled = true; } return IntPtr.Zero; });
+                break;
+            }
+        Log("hear both hotkey: " + (bothKey ?? "unavailable"));
 
         BuildTray();
 
@@ -1763,10 +1768,9 @@ partial class App
         text = OverEar ? "Nearby, not being worn" : "Nearby, not in ear"; dot = Color.FromRgb(142, 142, 147);
     }
 
-    bool popUps = true;
+    bool popUps = true; string bothKey;
     void SetOption(string key, bool on)
     {
-        if (key == "both") { ToggleMix(); return; }
         if (key == "popups") popUps = on;
         else if (key == "each") mixEach = on;
         else if (key == "pause") earPause = on;
@@ -1781,7 +1785,7 @@ partial class App
         string text; Color dot; Status(out text, out dot);
         bool fresh = mine != null && (DateTime.Now - mine.At).TotalSeconds < 120;
         var shown = WithAapBattery(fresh ? mine : null);
-        popup.Render(devName, text, dot, shown, shown != null && shown.Case >= 0 ? shown.Case : lastCase, wasConnected, auto, "Ctrl + Alt + A to switch");
+        popup.Render(devName, text, dot, shown, shown != null && shown.Case >= 0 ? shown.Case : lastCase, wasConnected, auto);
         popup.SetModes(ModesShown, aap.ListeningMode, OffOk, AdaptiveOk);
         ShowLinks();
         CheckHeldBack();
@@ -1789,7 +1793,7 @@ partial class App
         popup.SetNotes(autoUnset && !auto ? "Off until you've used these on this PC once." : null, heldBackBy, string.Join(", ", pairs.Where(x => x.Paired || x.Mac == mac).Select(TitleOf)));
         string h = TwoHost || linkedHere ? OtherHost() : null; HostDevice hd;
         popup.PrimaryLabel = h != null && Connected && hosts.TryGetValue(h, out hd) && (hd.Name != "" || hd.Kind != "") ? "Send back to " + (hd.Name != "" ? hd.Name : hd.Kind) : bt == Bt.Off && !Connected ? "Turn on Bluetooth" : null;
-        popup.SetOptions(popUps, earPause, hfMode != "off", squeezeMute, trayBattery, serviceUp, MixOn, mixEach, DateTime.Now < mixNoteUntil ? mixNote : null);
+        popup.SetOptions(popUps, earPause, hfMode != "off", squeezeMute, trayBattery, serviceUp, mixEach); popup.SetBoth(MixOn);
         if (popup.DevicesShown) ShowDevices();
     }
 
@@ -1801,7 +1805,7 @@ partial class App
         var move = new WF.ToolStripMenuItem("Use on this PC");
         move.Click += (s, e) => Toggle(true);
         menu.Items.Add(move);
-        var both = new WF.ToolStripMenuItem("Hear both (Ctrl+Alt+M)", null, (s, e) => ToggleMix());
+        var both = new WF.ToolStripMenuItem("Hear both" + (bothKey != null ? " (" + bothKey + ")" : ""), null, (s, e) => ToggleMix());
         menu.Items.Add(both);
         var nc = new WF.ToolStripMenuItem("Noise control");
         string[] ncLabels = { "Off", "Noise Cancellation", "Transparency", "Adaptive" };

@@ -20,7 +20,6 @@ partial class Popup
     readonly List<Border> moreLines = new List<Border>();
     static readonly string[][] OptionText = {
         // key, title, sentence when on, sentence when off
-        new[] { "both", "Hear both", "Your iPhone's sound is playing through this PC too.", "Your iPhone and this PC at the same time. Ctrl+Alt+M" },
         new[] { "each", "One AirPod each", "Hear both: iPhone on the left, this PC on the right.", "Hear both: everything in both ears." },
         new[] { "popups", "Pop up by itself", "A card for battery, cases and switching.", "Only when you click the tray icon." },
         new[] { "pause", "Pause when you take one out", "And carry on when it's back in.", "Keeps playing." },
@@ -47,22 +46,22 @@ partial class Popup
         morePane.Children.Add(head); morePane.Children.Add(moreGroup);
     }
 
-    public void SetOptions(bool popups, bool pause, bool mic, bool squeeze, bool tray, bool service, bool both = false, bool each = false, string bothNote = null)
+    public void SetOptions(bool popups, bool pause, bool mic, bool squeeze, bool tray, bool service, bool each = false)
     {
-        optionOn["both"] = both; optionOn["each"] = each; bothSays = bothNote;
+        optionOn["each"] = each;
         PopUps = popups;
         optionOn["popups"] = popups; optionOn["pause"] = pause; optionOn["mic"] = mic; optionOn["squeeze"] = squeeze && service; handOver = service; optionOn["tray"] = tray;
         UpdateMore(page == 4);
     }
 
-    bool handOver = true; string bothSays;
+    bool handOver = true;
     void UpdateMore(bool animate)
     {
         if (morePane == null) return;
         moreBack.Background = Neutral(); moreBack.BorderBrush = Rim(); ((TextBlock)moreBack.Child).Foreground = Fg; moreTitle.Foreground = Fg;
         moreGroup.Background = new SolidColorBrush(light ? Color.FromArgb(0x7A, 255, 255, 255) : Color.FromArgb(0x18, 255, 255, 255));
         foreach (var l in moreLines) l.Background = Track;
-        foreach (var o in OptionText) options[o[0]].Set(optionOn[o[0]], o[0] != "squeeze" || handOver, o[0] == "squeeze" && !handOver ? "Needs Mac-style hand-over. Run Dualcast Setup to add it." : o[0] == "both" && bothSays != null ? bothSays : optionOn[o[0]] ? o[2] : o[3], Fg, Fg2, light, animate);
+        foreach (var o in OptionText) options[o[0]].Set(optionOn[o[0]], o[0] != "squeeze" || handOver, o[0] == "squeeze" && !handOver ? "Needs Mac-style hand-over. Run Dualcast Setup to add it." : optionOn[o[0]] ? o[2] : o[3], Fg, Fg2, light, animate);
     }
 
     // ------------------------------------------------------------------ keyboard: where Tab starts on each page
