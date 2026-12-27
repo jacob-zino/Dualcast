@@ -1,5 +1,10 @@
 # Third-party notices
 
+## PodPC (MIT)
+
+Dualcast is based on PodPC by jallkay, https://github.com/jallkay/PodPC. Copyright (c) 2026 jallkay and PodPC contributors.
+Its license is in [LICENSE](LICENSE), unchanged, and covers Dualcast too.
+
 ## Gumko/airpods-native-win (MIT)
 
 The design, safety model and protocol logic of the HCI proxy in `hci/` (watchdog, service host,
@@ -39,7 +44,7 @@ SOFTWARE.
 ## Protocol references (no code used)
 
 These projects documented the AirPods' Bluetooth messages through their own reverse engineering.
-PodPC implements the same wire formats in its own code; no source code was copied from them.
+PodPC, and so Dualcast, implements the same wire formats in its own code; no source code was copied from them.
 
 - LibrePods: https://github.com/librepods-org/librepods (GPL-3.0)
 - AirPodsDesktop: https://github.com/SpriteOvO/AirPodsDesktop (GPL-3.0)
@@ -48,5 +53,5 @@ PodPC implements the same wire formats in its own code; no source code was copie
 - ToothTray: https://github.com/m2jean/ToothTray (BSD-2-Clause)
 - easy-handoff: https://github.com/tattsun/easy-handoff (MIT)
 
-AirPods, iPhone and Mac are trademarks of Apple Inc. PodPC is an independent project and is not
+AirPods, iPhone and Mac are trademarks of Apple Inc. Dualcast is an independent project and is not
 affiliated with, endorsed or sponsored by Apple.
