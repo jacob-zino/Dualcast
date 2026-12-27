@@ -23,9 +23,8 @@ On one PC: Windows 11, a Realtek USB Bluetooth adapter and AirPods Pro 2 (USB-C)
 
 | Part | State |
 |---|---|
-| Hear both | Works in a standalone test. It stuttered in some runs and was smooth in the last one; the cause isn't known |
-| Hear both inside the app | Connects and disconnects; the sound still needs checking |
-| Switching by itself | Passes the automatic tests; not yet checked by ear |
+| Hear both, with one AirPod each | Works and sounded smooth in the app. Early test runs stuttered, and the cause isn't known |
+| Switching by itself | Hands the AirPods back after 20 seconds of silence, and brings them over about 3 seconds after the PC plays |
 | The proxy and the installer | Not installed or tried on this PC yet |
 
 ## Build and run
