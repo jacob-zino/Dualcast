@@ -9,16 +9,13 @@ $src = $PSScriptRoot
 $app = Join-Path $env:USERPROFILE '.airpods-autoswitch\app'
 if (-not (Test-Path (Join-Path $src 'PodPC.exe'))) { throw 'Run build.cmd first' }
 
-# stop the running copy and the older Python version
-Get-Process PodPC, AirPodsBar -ErrorAction SilentlyContinue | Stop-Process -Force   # AirPodsBar: the name before the rename
-Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" |
-  Where-Object { $_.CommandLine -like '*autoswitch.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+# stop the running copy
+Get-Process PodPC -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
 New-Item -ItemType Directory -Force $app | Out-Null
 Copy-Item (Join-Path $src 'PodPC.exe') $app -Force
 Copy-Item (Join-Path $src 'hfp.exe') $app -Force
-Remove-Item (Join-Path $app 'AirPodsBar.exe') -ErrorAction SilentlyContinue
 
 $cfg = Join-Path $app 'settings.txt'
 $pods = @(Get-PnpDevice -ErrorAction SilentlyContinue | ForEach-Object {
@@ -34,8 +31,6 @@ $model = (@($pods | Where-Object Mac -eq $Mac) + [pscustomobject]@{ Model = '202
 $args0 = "--mac $Mac --model $model"
 
 $startup = [Environment]::GetFolderPath('Startup')
-Remove-Item (Join-Path $startup 'AirPods AutoSwitch.lnk') -ErrorAction SilentlyContinue   # old Python launcher
-Remove-Item (Join-Path $startup 'AirPods.lnk') -ErrorAction SilentlyContinue              # before the PodPC rename
 $exe = Join-Path $app 'PodPC.exe'
 $sh = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'PodPC.lnk'))
 $sh.TargetPath = $exe

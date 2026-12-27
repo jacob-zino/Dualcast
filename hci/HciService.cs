@@ -1864,11 +1864,10 @@ static class HciServiceSetup
                 return NeedsAllow;
             }
         }
-        // The same proxy from before the PodPC rename would hold the adapter under another name and guard.
-        if (System.ServiceProcess.ServiceController.GetServices().Any(s => s.ServiceName.Equals("AirPodsBarHci", StringComparison.OrdinalIgnoreCase)))
+        // The original PodPC's proxy would hold the same adapter under another name and guard.
+        if (System.ServiceProcess.ServiceController.GetServices().Any(s => s.ServiceName.Equals("Pod" + "PCProxy", StringComparison.OrdinalIgnoreCase)))
         {
-            Console.Error.WriteLine("ERROR: the old AirPodsBarHci service is still installed. Remove it first (it restores Bluetooth):");
-            Console.Error.WriteLine("       \"C:\\Program Files\\AirPodsBar\\AirPodsHci.exe\" --uninstall-service   (or just run PodPCSetup.exe)");
+            Console.Error.WriteLine("ERROR: the original Pod" + "PC proxy is installed on this PC. Uninstall that app first (Settings > Apps); it restores Bluetooth.");
             return 1;
         }
         if (DriverSwap.FindUsbip() == null)

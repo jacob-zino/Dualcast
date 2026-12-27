@@ -28,8 +28,7 @@ public static class Pairings
     public static bool AllowClassicHid;
     const string Bth = @"SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters";
     static string SnapshotPath { get { return Path.Combine(DriverSwap.StateDir, "pairings.bin"); } }
-    // Fixed key from before the PodPC rename: changing it would make saved pairings unreadable.
-    static readonly byte[] Entropy = Encoding.ASCII.GetBytes("AirPodsBar pairings v1");
+    static readonly byte[] Entropy = Encoding.ASCII.GetBytes("Dualcast pairings v1");   // changing it makes saved pairings unreadable
     static readonly Regex Addr12 = new Regex("^[0-9a-fA-F]{12}$");
 
     public sealed class Device { public string Address, Name; public int Cod; public bool Classic, Le; }

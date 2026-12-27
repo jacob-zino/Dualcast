@@ -15,8 +15,6 @@ if (-not (Test-Path $hfp)) { throw "hfp.exe not found at $hfp - run install-star
 $principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive -RunLevel Highest
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
              -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -StartWhenAvailable
-# tasks from before the PodPC rename
-Get-ScheduledTask -TaskPath '\AirPodsBar\' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
 foreach ($state in 'On', 'Off') {
     $action = New-ScheduledTaskAction -Execute $hfp -Argument ("{0} {1}" -f $state.ToLower(), $Mac)
     Register-ScheduledTask -TaskPath '\PodPC\' -TaskName "HandsFree $state" -Action $action `

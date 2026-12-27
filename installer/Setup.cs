@@ -72,12 +72,6 @@ static class SetupInfo
         }
     }
     public static string AdminLog { get { return Path.Combine(ProgramFilesDir, "setup-admin.log"); } }
-
-    // Before December 2026 the project was called AirPodsBar. Setup removes the old pieces when it finds them.
-    public const string OldServiceName = "AirPodsBarHci";
-    public static readonly string[] OldTasks = { @"\AirPodsBar\HandsFree On", @"\AirPodsBar\HandsFree Off" };
-    public static string OldProgramFilesDir { get { return Path.Combine(Path.GetDirectoryName(ProgramFilesDir), "AirPodsBar"); } }
-    public static string OldStartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "AirPods.lnk"); } }
 }
 
 // ------------------------------------------------------------------ what is on this PC
@@ -189,18 +183,10 @@ static class Probe
         return null;
     }
 
-    public static bool ServiceInstalled() { return ServiceExists(SetupInfo.ServiceName); }
-
-    public static bool ServiceExists(string name)
+    public static bool ServiceInstalled()
     {
-        try { return ServiceController.GetServices().Any(s => s.ServiceName.Equals(name, StringComparison.OrdinalIgnoreCase)); }
+        try { return ServiceController.GetServices().Any(s => s.ServiceName.Equals(SetupInfo.ServiceName, StringComparison.OrdinalIgnoreCase)); }
         catch { return false; }
-    }
-
-    // Anything left from the AirPodsBar days that needs admin rights to remove.
-    public static bool OldInstall()
-    {
-        return ServiceExists(SetupInfo.OldServiceName) || SetupInfo.OldTasks.Any(TaskExists) || Directory.Exists(SetupInfo.OldProgramFilesDir);
     }
 
     public static bool TaskExists(string name)
@@ -267,9 +253,8 @@ static class Run
 
     public static void StopApp()
     {
-        foreach (string name in new[] { "PodPC", "AirPodsBar" })
-            foreach (var p in Process.GetProcessesByName(name))
-                try { p.Kill(); p.WaitForExit(5000); } catch { }
+        foreach (var p in Process.GetProcessesByName("PodPC"))
+            try { p.Kill(); p.WaitForExit(5000); } catch { }
     }
 
     // Runs this setup elevated with the given arguments; returns its exit code, or null if the UAC prompt was declined.
@@ -330,8 +315,6 @@ static class AdminTasks
             string mac = Arg(args, "--mac");
             if (mac != null && !Regex.IsMatch(mac, "^[0-9A-F]{12}$")) { Log("bad --mac"); return 2; }
 
-            int m = MigrateOld();
-            if (m != 0) return m;
             if (Array.IndexOf(args, "--admin-uninstall") >= 0) return Uninstall();
 
             if (Array.IndexOf(args, "--handsfree") >= 0)
@@ -419,30 +402,6 @@ static class AdminTasks
         return rc == 0 ? 0 : rc == 3 ? 22 : 21;
     }
 
-    // Removes the AirPodsBar-era service, tasks and Program Files folder. The old service must go first:
-    // it holds the Bluetooth adapter under a name the new one doesn't know, and its uninstaller restores the driver.
-    static int MigrateOld()
-    {
-        if (Probe.ServiceExists(SetupInfo.OldServiceName))
-        {
-            string old = Path.Combine(SetupInfo.OldProgramFilesDir, "AirPodsHci.exe");
-            if (!File.Exists(old)) { Log("old service installed but " + old + " is missing"); return 40; }
-            string outp;
-            int r = Run.Capture(old, "--uninstall-service", out outp, 300000);
-            Log("old AirPodsHci --uninstall-service -> " + r + "\r\n" + outp.Trim());
-            if (r != 0 || Probe.ServiceExists(SetupInfo.OldServiceName)) return 41;
-        }
-        foreach (string t in SetupInfo.OldTasks)
-            if (Probe.TaskExists(t)) Log("delete old task " + t + " -> " + Run.Quiet("schtasks.exe", "/delete /f /tn \"" + t + "\""));
-        Run.Quiet("schtasks.exe", "/delete /f /tn \"\\AirPodsBar\"");
-        if (Directory.Exists(SetupInfo.OldProgramFilesDir))
-        {
-            try { Directory.Delete(SetupInfo.OldProgramFilesDir, true); Log("removed " + SetupInfo.OldProgramFilesDir); }
-            catch (Exception e) { Log("could not remove " + SetupInfo.OldProgramFilesDir + ": " + e.Message); }
-        }
-        return 0;
-    }
-
     static int Uninstall()
     {
         int rc = 0;
@@ -481,7 +440,7 @@ class SetupForm : Form
     readonly Label proxyNote = new Label();
     readonly Button install = new Button(), close = new Button();
     List<PairedPods> pods = new List<PairedPods>();
-    bool serviceInstalled, busy, oldInstall;
+    bool serviceInstalled, busy;
 
     static readonly Font Body = new Font("Segoe UI", 10f);
     static readonly Font Small = new Font("Segoe UI", 9f);
@@ -539,7 +498,6 @@ class SetupForm : Form
     void Detect()
     {
         pods = Probe.FindAirPods();
-        oldInstall = Probe.OldInstall();
         podsBox.Items.Clear();
         foreach (var p in pods) podsBox.Items.Add(p);
         if (pods.Count > 0)
@@ -555,7 +513,7 @@ class SetupForm : Form
             podsBox.Visible = false; pairLink.Visible = true;
         }
 
-        serviceInstalled = Probe.ServiceInstalled() || Probe.ServiceExists(SetupInfo.OldServiceName);
+        serviceInstalled = Probe.ServiceInstalled();
         bool tested, usb;
         string vendor = Probe.BluetoothVendor(out tested, out usb);
         if (serviceInstalled)
@@ -586,7 +544,7 @@ class SetupForm : Form
     {
         proxyNote.Text = "Runs your Bluetooth adapter through a small local proxy so Windows can talk to the AirPods in Apple's own protocol. "
             + "Installs usbip-win2 (open source) and a Windows service. Its drivers are signed by Microsoft, so no Test Mode. Uninstalling puts your original Bluetooth driver back.";
-        bool admin = mic.Checked || proxy.Checked || oldInstall;
+        bool admin = mic.Checked || proxy.Checked;
         install.Text = admin ? "Install\u2026" : "Install";
         if (!busy && pods.Count > 0)
             status.Text = admin ? "Windows will ask for permission once, for the options that change system settings." : "";
@@ -623,22 +581,13 @@ class SetupForm : Form
             var done = new List<string>(); var problems = new List<string>();
             try
             {
-                // Permission first: if an upgrade from AirPodsBar is declined or its service won't go, the old
-                // app and service must stay together, because the new app can't talk to the old service.
-                if (wantMic || wantProxy || oldInstall)
+                if (wantMic || wantProxy)
                 {
                     Say(wantProxy ? "Setting up Mac-style hand-over. Your Bluetooth devices will reconnect in a few seconds\u2026" : "Setting up the microphone\u2026");
                     string sid;
                     using (var id = WindowsIdentity.GetCurrent()) sid = id.User.Value;
                     string a = "--admin --mac " + p.Mac + " --sid " + sid + (wantMic ? " --handsfree" : "") + (wantProxy ? " --proxy" + (allowHid ? " --allow-hid" : "") : "");
                     int? rc = Run.Elevated(a);
-                    if (oldInstall && (rc == null || rc == 40 || rc == 41))
-                    {
-                        problems.Add(rc == null ? "Upgrading from AirPodsBar needs permission to replace its service. Nothing was changed, and AirPodsBar still works. Run setup again when you're ready."
-                                                : AdminProblem(rc.Value) + "\r\n\r\nPodPC wasn't installed.\r\n\r\nDetails:\r\n" + Run.AdminLogTail(12));
-                        Say("Nothing was changed.");
-                        return;
-                    }
                     if (rc == null) problems.Add("You declined the permission prompt, so the microphone and hand-over options weren't set up. Run setup again to add them.");
                     else if (rc == 0) { if (wantMic) done.Add("microphone for calls"); if (wantProxy) done.Add("Mac-style hand-over"); }
                     else problems.Add(AdminProblem(rc.Value) + "\r\n\r\nDetails:\r\n" + Run.AdminLogTail(12));
@@ -669,8 +618,6 @@ class SetupForm : Form
             case 20: return "usbip-win2 couldn't be installed automatically. Install it from https://github.com/vadimgrn/usbip-win2/releases, then run setup again.";
             case 21: return "The hand-over service couldn't start. Your Bluetooth has been put back as it was. The details below will help if you report it on GitHub.";
             case 22: return "The hand-over wasn't set up: a Bluetooth controller, keyboard or mouse is paired, and Windows may forget it if it's switched off when the hand-over starts. Switch it on, then run setup again and choose Yes when it asks. Nothing was changed.";
-            case 40:
-            case 41: return "The old AirPodsBar hand-over service couldn't be removed, so nothing else was changed. Your Bluetooth is as it was.";
             default: return "Something went wrong in the admin step (code " + rc + ").";
         }
     }
@@ -697,9 +644,6 @@ static class Installer
             File.Copy(self, SetupInfo.SetupCopy, true);
 
         Run.Shortcut(SetupInfo.StartMenuLink, SetupInfo.AppExe, "--show", SetupInfo.AppDir, "AirPods battery and iPhone/PC switching");
-        try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "AirPods AutoSwitch.lnk")); } catch { }
-        try { File.Delete(SetupInfo.OldStartupLink); } catch { }
-        try { File.Delete(Path.Combine(SetupInfo.AppDir, "AirPodsBar.exe")); } catch { }
         if (startup) Run.Shortcut(SetupInfo.StartupLink, SetupInfo.AppExe, "", SetupInfo.AppDir, "AirPods battery popup and iPhone/PC auto-switching");
         else try { File.Delete(SetupInfo.StartupLink); } catch { }
 
@@ -746,7 +690,7 @@ static class Installer
     // PodPCSetup --install --mac 001122334455 [--model 2027] [--colour red] [--no-startup] [--mic] [--handover [--allow-hid]] [--no-launch]
     // No window. Without --mac it starts with the pair the installed app uses, or the first paired AirPods. Exit code 0 = everything
     // installed; 3 = no AirPods found; 4 = permission declined; 22 = a Bluetooth controller or keyboard is paired and --allow-hid wasn't given; otherwise the admin step's code. With 4 or above the basic
-    // app is still installed, except when upgrading from AirPodsBar: then nothing changes.
+    // app is still installed.
     public static int InstallQuiet(string[] args)
     {
         Func<string, string> arg = n => { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; };
@@ -766,15 +710,13 @@ static class Installer
         if (colour != null) { if (!Regex.IsMatch(colour, "^[A-Za-z]{2,12}$")) return 2; p.Colour = colour.ToLowerInvariant(); }
 
         int result = 0;
-        bool old = Probe.OldInstall();
-        if (has("--mic") || has("--handover") || old)     // permission first, as in the window
+        if (has("--mic") || has("--handover"))
         {
             string admin = "--admin --mac " + p.Mac;
             if (has("--mic")) admin += " --handsfree --sid " + WindowsIdentity.GetCurrent().User.Value;
             if (has("--handover")) admin += " --proxy" + (has("--allow-hid") ? " --allow-hid" : "");
             int? rc = Run.Elevated(admin);
             result = rc ?? 4;
-            if (old && (rc == null || rc == 40 || rc == 41)) return result;     // nothing changed
         }
         InstallUser(p, !has("--no-startup"));
         if (!has("--no-launch")) Launch(p);
@@ -793,7 +735,7 @@ static class Installer
 
         Run.StopApp();
         bool needAdmin = Probe.ServiceInstalled() || Probe.TaskExists(SetupInfo.HfpTaskOn) || Probe.TaskExists(SetupInfo.HfpTaskOff)
-                         || File.Exists(Path.Combine(SetupInfo.ProgramFilesDir, "PodPCProxy.exe")) || Probe.OldInstall();
+                         || File.Exists(Path.Combine(SetupInfo.ProgramFilesDir, "PodPCProxy.exe"));
         if (needAdmin)
         {
             int? rc = Run.Elevated("--admin --admin-uninstall");
@@ -808,7 +750,7 @@ static class Installer
             }
         }
 
-        foreach (string f in new[] { SetupInfo.StartupLink, SetupInfo.StartMenuLink, SetupInfo.OldStartupLink })
+        foreach (string f in new[] { SetupInfo.StartupLink, SetupInfo.StartMenuLink })
             try { File.Delete(f); } catch { }
         try { Registry.CurrentUser.DeleteSubKeyTree(SetupInfo.UninstallKey, false); } catch { }
 

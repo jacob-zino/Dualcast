@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { name: PodPC, path: . }
-      - name: Install, upgrade, uninstall
+      - name: Install, reinstall, uninstall
         shell: powershell
         run: .\tests\installer-e2e.ps1
   release:
@@ -89,4 +89,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release create "$GITHUB_REF_NAME" out/PodPCSetup.exe out/SHA256SUMS.txt \
-            --title "PodPC ${GITHUB_REF_NAME#v}" --notes-file docs/releases/"$GITHUB_REF_NAME".md --verify-tag
+            --title "PodPC ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

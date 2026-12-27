@@ -286,7 +286,7 @@ partial class App
         try
         {
             foreach (var sc in System.ServiceProcess.ServiceController.GetServices())
-                if (sc.ServiceName == "PodPCProxy" || sc.ServiceName == "AirPodsBarHci" || sc.ServiceName == "bthserv")
+                if (sc.ServiceName == "PodPCProxy" || sc.ServiceName == "bthserv")
                     sb.AppendLine("service " + sc.ServiceName + ": " + sc.Status);
         }
         catch { }
