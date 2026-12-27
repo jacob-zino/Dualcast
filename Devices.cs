@@ -1,14 +1,14 @@
 // Devices.cs - every pair of AirPods this PC knows, and the Apple devices they're shared with.
 //
 //   One pair is "the" pair at any moment: the card, the switching and the settings are about it. The others wait
-//   with their own name, colour, identity key and settings (devices.txt), and PodPC moves to one of them when
+//   with their own name, colour, identity key and settings (devices.txt), and Dualcast moves to one of them when
 //     - it connects to this PC,
 //     - you open its case right next to the PC,
 //     - you put it on, and you've used it on this PC before, or
 //     - you pick it under Settings > Known devices.
 //   It never leaves a pair that's connected to this PC, and never changes pair during a call.
 //
-//   A pair PodPC hasn't been used with yet doesn't come over by itself: it may be someone else's, paired with a
+//   A pair Dualcast hasn't been used with yet doesn't come over by itself: it may be someone else's, paired with a
 //   shared PC, and playing something here must not pull it off their iPhone.
 using System;
 using System.Collections.Generic;
@@ -182,7 +182,7 @@ partial class App
     {
         if (testing) return;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
-        var sb = new StringBuilder("# The AirPods and Apple devices PodPC knows. Change names in PodPC: Settings > Known devices.\r\n");
+        var sb = new StringBuilder("# The AirPods and Apple devices Dualcast knows. Change names in Dualcast: Settings > Known devices.\r\n");
         var cur = Current; if (cur != null) StorePair(cur);
         foreach (var p in pairs)
         {
@@ -369,7 +369,7 @@ partial class App
     }
 
     // ---------------------------------------------------------------- moving to another pair
-    // Why PodPC should move from the current pair (a) to another (b), or null. Ages are in seconds.
+    // Why Dualcast should move from the current pair (a) to another (b), or null. Ages are in seconds.
     internal static string WhyFollow(bool aLinked, double aHeard, bool aWorn, bool bLinked, double bHeard, bool bWorn, bool bCaseOpen, int bRssi, bool bUsedHere, int floor)
     {
         if (aLinked) return null;
@@ -571,7 +571,7 @@ partial class App
         if (!serviceUp && (now - started).TotalSeconds > 20)
             try
             {
-                heldBackBy = HeldBackBy(File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PodPC", "last-service-error.txt")));
+                heldBackBy = HeldBackBy(File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Dualcast", "last-service-error.txt")));
             }
             catch { }
         if (was != heldBackBy) { if (heldBackBy != null) Log("the hand-over service isn't starting because a controller or keyboard is paired"); if (popup.IsVisible) RenderPopup(); }
@@ -587,12 +587,12 @@ partial class App
         string who = heldBackBy; if (who == null) return;
         popup.FadeOut();
         if (MessageBox.Show("Switch on " + who + " now, and leave it on for the next minute. If it's off when the hand-over starts, Windows may forget it, and you'd have to pair it again.\r\n\r\nGo ahead? Windows will ask for permission.",
-            "PodPC", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+            "Dualcast", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         Task.Run(() =>
         {
             try
             {
-                string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PodPC", "PodPCProxy.exe");
+                string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Dualcast", "DualcastProxy.exe");
                 using (var pr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--allow-classic-hid") { UseShellExecute = true, Verb = "runas", WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden }))
                 { pr.WaitForExit(180000); Log("hand-over allowed with a controller paired: exit code " + (pr.HasExited ? pr.ExitCode.ToString() : "still running")); }
             }

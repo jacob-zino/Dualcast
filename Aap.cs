@@ -1,4 +1,4 @@
-// PodPC: Apple's AirPods protocol (AAP, L2CAP PSM 0x1001), spoken through the PodPCProxy service.
+// Dualcast: Apple's AirPods protocol (AAP, L2CAP PSM 0x1001), spoken through the DualcastProxy service.
 //
 // The service owns the Bluetooth link; this file is the app's side: a pipe client, a parser for what the
 // AirPods report (exact battery, ear state, noise control, who owns the audio, which devices are connected,
@@ -16,7 +16,7 @@ using System.Threading;
 // ---------------------------------------------------------------- pipe client
 sealed class AapLink
 {
-    public const string PipeName = "PodPCProxy";
+    public const string PipeName = "DualcastProxy";
     public event Action<byte[]> Frame;                 // one AAP payload (04 00 04 00 ...)
     public event Action<int, ulong, byte[]> Ble;       // rssi, address, Apple proximity record seen by the controller
     public event Action<byte[]> Mic;                   // microphone messages, only while this client has asked for them ("mic 1")

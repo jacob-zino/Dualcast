@@ -212,7 +212,7 @@ static class HearBoth
 
     static int Connect()
     {
-        if (Process.GetProcessesByName("PodPC").Length > 0) { Say("PodPC is running and would move the AirPods during the test. Right-click its tray icon > Quit, then run this again."); return 1; }
+        if (Process.GetProcessesByName("Dualcast").Length > 0) { Say("Dualcast is running and would move the AirPods during the test. Right-click its tray icon > Quit, then run this again."); return 1; }
         string output = OutputName(); Say("PC sound goes to: " + output);
         if (output.IndexOf("AirPods", StringComparison.OrdinalIgnoreCase) < 0) Say("NOTE: that isn't the AirPods. Pick them in the taskbar's sound menu first.");
         if (CallMode()) Say("NOTE: " + CallAdvice);

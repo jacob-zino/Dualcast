@@ -1,4 +1,4 @@
-// Glass.cs - Apple-style "Liquid Glass" card for PodPC.
+// Glass.cs - Apple-style "Liquid Glass" card for Dualcast.
 //
 // The screen behind the card is captured (the card is excluded from capture), then in one pass
 // on a worker thread: blurred, refracted at the rim like the bevel of a lens (with slight
@@ -379,7 +379,7 @@ partial class Popup : Window
         stack.Children.Add(hint);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(newText, System.Windows.Automation.AutomationLiveSetting.Polite);
-        Title = "PodPC"; KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        Title = "Dualcast"; KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         mainPane = stack; BuildSettings(); BuildDevices(); BuildNew(); BuildMore();
         var panes = new Grid(); panes.Children.Add(mainPane); panes.Children.Add(setPane); panes.Children.Add(devPane); panes.Children.Add(newPane); panes.Children.Add(morePane);
         host.Child = panes;
@@ -795,14 +795,14 @@ partial class Popup : Window
     }
 
     // ------------------------------------------------------------------ settings, on the back of the same card
-    // Two switches. Everything else PodPC decides for itself.
+    // Two switches. Everything else Dualcast decides for itself.
     FrameworkElement mainPane; DockPanel setPane; int page;      // 0 the front, 1 settings, 2 known devices, 3 new AirPods or a question, 4 more options
     bool settingsOpen { get { return page != 0; } }
     readonly ClickBorder backBtn = RoundButton("\uE76B", 11, "Back"); readonly Border setGroup = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(16, 4, 14, 4) };
     readonly TextBlock setTitle = new TextBlock { Text = "Settings", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 1) };
     readonly Border setLine = new Border { Height = 1 };
     readonly TextBlock foot = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
-    readonly ClickText reportLink = Link("Report a problem"), teachLink = Link("Teach PodPC"), moreLink = Link("More options");
+    readonly ClickText reportLink = Link("Report a problem"), teachLink = Link("Teach Dualcast"), moreLink = Link("More options");
     SettingRow autoRow, smartRow; NavRow devicesRow; readonly Border setLine2 = new Border { Height = 1 }; string autoNote, heldBack, devicesNote = "";
     bool smartOn; int smartState = 1;
     public bool CanTeach;
@@ -838,7 +838,7 @@ partial class Popup : Window
         teachLink.MouseLeftButtonUp += delegate { if (TeachClicked != null) TeachClicked(); };
         moreLink.MouseLeftButtonUp += delegate { ShowPage(4); };
         teachLink.Margin = moreLink.Margin = new Thickness(16, 0, 0, 0);
-        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; foot.Text = "PodPC " + ver.Major + "." + ver.Minor;
+        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; foot.Text = "Dualcast " + ver.Major + "." + ver.Minor;
         DockPanel.SetDock(foot, Dock.Right); bottom.Children.Add(foot);
         bottom.Children.Add(reportLink); bottom.Children.Add(moreLink); bottom.Children.Add(teachLink);
         setPane = new DockPanel { Visibility = Visibility.Collapsed, LastChildFill = false };
@@ -873,7 +873,7 @@ partial class Popup : Window
         reportLink.Foreground = teachLink.Foreground = moreLink.Foreground = new SolidColorBrush(light ? Color.FromRgb(0, 102, 204) : Color.FromRgb(90, 170, 255));
         teachLink.Visibility = CanTeach ? Visibility.Visible : Visibility.Collapsed;
         autoRow.Set(auto, true, autoNote ?? "Play something on this PC and your " + (overEar ? "headphones" : "AirPods") + " come over.", fg, fg2, light, animate);
-        smartRow.Set(smartOn && smartState == 1, smartState == 1 || smartState == 3, smartState == 3 ? "Off while " + heldBack + " is paired. Click to allow it." : smartState == 2 ? "Needs Mac-style hand-over. Run PodPC Setup to add it."
+        smartRow.Set(smartOn && smartState == 1, smartState == 1 || smartState == 3, smartState == 3 ? "Off while " + heldBack + " is paired. Click to allow it." : smartState == 2 ? "Needs Mac-style hand-over. Run Dualcast Setup to add it."
             : "Adapts to the noise around you, and turns the sound down when you talk.", fg, fg2, light, animate);
         smartRow.Root.Visibility = setLine.Visibility = smartState == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

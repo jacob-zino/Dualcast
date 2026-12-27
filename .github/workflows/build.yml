@@ -1,6 +1,6 @@
-# Builds PodPC from this repository on GitHub's machines, tests the installer on a clean Windows,
+# Builds Dualcast from this repository on GitHub's machines, tests the installer on a clean Windows,
 # and for a version tag publishes the result with a build attestation, so anyone can check that the
-# download came from this source: gh attestation verify PodPCSetup.exe --repo jallkay/PodPC
+# download came from this source: gh attestation verify DualcastSetup.exe --repo jacob-zino/Dualcast
 name: build
 on:
   push:
@@ -24,18 +24,18 @@ jobs:
         run: build-setup.cmd
       - name: Service self-tests
         shell: cmd
-        run: PodPCProxy.exe --selftest
+        run: DualcastProxy.exe --selftest
       - name: App self-tests
         shell: pwsh
         run: |
-          $p = Start-Process .\PodPC.exe -ArgumentList '--selftest', "$PWD\selftest.txt" -PassThru -Wait
+          $p = Start-Process .\Dualcast.exe -ArgumentList '--selftest', "$PWD\selftest.txt" -PassThru -Wait
           Get-Content selftest.txt
           exit $p.ExitCode
       - name: Collect
         shell: pwsh
         run: |
           New-Item -ItemType Directory out | Out-Null
-          Copy-Item dist\PodPCSetup.exe, PodPC.exe, PodPCProxy.exe, hfp.exe out
+          Copy-Item dist\DualcastSetup.exe, Dualcast.exe, DualcastProxy.exe, hfp.exe out
       - name: Microsoft Defender scan
         shell: pwsh
         run: |
@@ -52,11 +52,11 @@ jobs:
         shell: pwsh
         working-directory: out
         run: |
-          Get-FileHash PodPCSetup.exe, PodPC.exe, PodPCProxy.exe -Algorithm SHA256 |
+          Get-FileHash DualcastSetup.exe, Dualcast.exe, DualcastProxy.exe -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:
-          name: PodPC
+          name: Dualcast
           path: out/
           if-no-files-found: error
   installer-test:
@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { name: PodPC, path: . }
+        with: { name: Dualcast, path: . }
       - name: Install, reinstall, uninstall
         shell: powershell
         run: .\tests\installer-e2e.ps1
@@ -81,12 +81,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: { name: PodPC, path: out }
+        with: { name: Dualcast, path: out }
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: 'out/*.exe'
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "$GITHUB_REF_NAME" out/PodPCSetup.exe out/SHA256SUMS.txt \
-            --title "PodPC ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          gh release create "$GITHUB_REF_NAME" out/DualcastSetup.exe out/SHA256SUMS.txt \
+            --title "Dualcast ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

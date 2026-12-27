@@ -1,5 +1,5 @@
 // Hush.cs - nothing out loud while your AirPods are in your ears.
-//   Before PodPC takes the AirPods it waits a second and a half, so that a short "ping" doesn't pull them off the iPhone.
+//   Before Dualcast takes the AirPods it waits a second and a half, so that a short "ping" doesn't pull them off the iPhone.
 //   In that time the sound used to come out of the speakers, which is the last thing you want in a library. So while the
 //   AirPods are worn next to this PC, elsewhere, and would come over by themselves:
 //     - the speakers are muted within about 15 ms of any sound starting;

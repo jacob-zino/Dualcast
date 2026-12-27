@@ -5,7 +5,7 @@
 //   type 0x58, next to the stereo music. The message layout is from Gumko/airpods-native-win (MIT).
 //   Windows can't decode AAC-ELD (tried on 26 Dec 2026: its AAC decoder refuses the format), so using it for calls needs a
 //   decoder and a virtual microphone. This file only records what the AirPods send, to find out whether it's worth it:
-//       PodPC.exe --mic-test <file>      10 s, needs the hand-over service and the AirPods connected to this PC
+//       Dualcast.exe --mic-test <file>      10 s, needs the hand-over service and the AirPods connected to this PC
 using System;
 using System.Collections.Generic;
 using System.IO;

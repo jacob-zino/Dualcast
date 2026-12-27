@@ -1,8 +1,8 @@
-﻿// PodPC - AirPods companion for Windows: tray icon, glass popup with battery,
+﻿// Dualcast - AirPods companion for Windows: tray icon, glass popup with battery,
 // one-click / hotkey switching, and automatic iPhone <-> PC switching.
 // No driver, no Test Mode, no admin. Built with the C# compiler that ships with Windows (C# 5).
 //
-//   PodPC.exe [--mac A1B2C3D4E5F6] [--model 2027]   (both optional: found automatically)
+//   Dualcast.exe [--mac A1B2C3D4E5F6] [--model 2027]   (both optional: found automatically)
 //
 // Reads:  BLE "proximity pairing" adverts (Apple type 0x07): battery L/R/case, charging,
 //         in-ear, lid.  Connection state from the Bluetooth device node.  Which apps are
@@ -35,7 +35,7 @@ class PodState
     public ulong Addr;
     public DateTime At;
     public string Raw;
-    public byte[] Bytes;        // the whole advert, for the diagnostics log and "Teach PodPC"
+    public byte[] Bytes;        // the whole advert, for the diagnostics log and "Teach Dualcast"
     public bool LeftSrc;
     public bool FromCase;       // the broadcaster is the bud sitting in the open case (not the primary)
     // The primary bud - the one the AirPods' own in-ear reports (AAP) put first - is the broadcaster,
@@ -288,7 +288,7 @@ static partial class AudioActivity
 
     // ---- turn everything down while you're talking, then back (Conversation Awareness). Works on each app's own
     // volume, like the mixer, so the volume you set stays where it is. An app whose volume you change meanwhile
-    // is left alone. The old levels are on disk while it lasts, in case PodPC is closed half-way.
+    // is left alone. The old levels are on disk while it lasts, in case Dualcast is closed half-way.
     class Ducked { public ISimpleAudioVolume V; public string Id; public float From, To; }
     static List<Ducked> ducked; static readonly object duckLock = new object();
     public static bool IsDucked { get { return ducked != null; } }
@@ -352,7 +352,7 @@ static partial class AudioActivity
         }
     }
 
-    // PodPC was closed while things were turned down: put the levels back.
+    // Dualcast was closed while things were turned down: put the levels back.
     public static void RestoreDucked(string file)
     {
         try
@@ -530,7 +530,7 @@ partial class App
     static readonly HashSet<string> OverEarModelNumbers = new HashSet<string> { "A2096", "A3184", "A3454" };
     internal static bool OverEar;
     string colour = "", form = "";
-    // learned from "Teach PodPC" (byte index : bit mask), e.g. "5:02"; empty = the usual AirPods bits
+    // learned from "Teach Dualcast" (byte index : bit mask), e.g. "5:02"; empty = the usual AirPods bits
     string wornBit = "", smartCaseBit = "";
 
     [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
@@ -541,25 +541,25 @@ partial class App
         o.WriteLine();
         if (verb == "help" || verb == "?")
         {
-            o.WriteLine("PodPC connect     bring the AirPods to this PC");
-            o.WriteLine("PodPC disconnect  give them back");
-            o.WriteLine("PodPC toggle      either, like the popup button");
-            o.WriteLine("PodPC hearboth    iPhone and this PC at the same time, on or off");
-            o.WriteLine("PodPC status      what they're doing now");
-            o.WriteLine("PodPC anc | transparency | adaptive | off");
-            o.WriteLine("                       noise control (needs the PodPC Bluetooth service)");
+            o.WriteLine("Dualcast connect     bring the AirPods to this PC");
+            o.WriteLine("Dualcast disconnect  give them back");
+            o.WriteLine("Dualcast toggle      either, like the popup button");
+            o.WriteLine("Dualcast hearboth    iPhone and this PC at the same time, on or off");
+            o.WriteLine("Dualcast status      what they're doing now");
+            o.WriteLine("Dualcast anc | transparency | adaptive | off");
+            o.WriteLine("                       noise control (needs the Dualcast Bluetooth service)");
             return;
         }
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         if (verb == "status")
         {
             string p = System.IO.Path.Combine(dir, "status.txt");
-            o.Write(System.IO.File.Exists(p) ? System.IO.File.ReadAllText(p) : "PodPC isn't running\r\n");
+            o.Write(System.IO.File.Exists(p) ? System.IO.File.ReadAllText(p) : "Dualcast isn't running\r\n");
             return;
         }
         System.Threading.EventWaitHandle ev;
-        if (!System.Threading.EventWaitHandle.TryOpenExisting("Local\\PodPC." + verb, out ev))
-        { o.WriteLine("PodPC isn't running"); Environment.ExitCode = 1; return; }
+        if (!System.Threading.EventWaitHandle.TryOpenExisting("Local\\Dualcast." + verb, out ev))
+        { o.WriteLine("Dualcast isn't running"); Environment.ExitCode = 1; return; }
         ev.Set();
         o.WriteLine(verb == "disconnect" ? "Giving the AirPods back" : verb == "connect" ? "Bringing the AirPods to this PC" : verb == "toggle" ? "Switching" : verb == "hearboth" ? "Switching Hear both" : "Noise control: " + verb);
     }
@@ -618,7 +618,7 @@ partial class App
         }
         int se = Array.IndexOf(args, "--selftest");
         if (se >= 0) { Environment.ExitCode = RunSelfTest(args[se + 1]); return; }
-        if (Array.IndexOf(args, "--teach-test") >= 0)   // debug: Teach PodPC's analysis on made-up adverts
+        if (Array.IndexOf(args, "--teach-test") >= 0)   // debug: Teach Dualcast's analysis on made-up adverts
         {
             var t = new TeachSession(); var rnd = new Random(1);
             Func<byte, byte, byte[]> adv = (st, lid) => { var d = new byte[27]; d[0] = 7; d[1] = 0x19; d[3] = 0x2D; d[4] = 0x20; d[5] = st; d[6] = 0xF8; d[8] = (byte)(lid | rnd.Next(8)); for (int k = 11; k < 27; k++) d[k] = (byte)rnd.Next(256); return d; };
@@ -666,11 +666,11 @@ partial class App
         string verb = args.Length > 0 ? args[0].TrimStart('-', '/').ToLowerInvariant() : "";
         if (verb == "connect" || verb == "disconnect" || verb == "toggle" || verb == "hearboth" || verb == "status" || verb == "help" || verb == "?" || ModeVerbs.ContainsKey(verb))
         { Cli(verb); return; }
-        bool created; var mutex = new System.Threading.Mutex(true, "Local\\PodPC", out created);
+        bool created; var mutex = new System.Threading.Mutex(true, "Local\\Dualcast", out created);
         if (!created)
         {
-            // already running: show its card, or clicking PodPC in the Start menu would seem to do nothing
-            System.Threading.EventWaitHandle ev; if (System.Threading.EventWaitHandle.TryOpenExisting("Local\\PodPC.show", out ev)) ev.Set();
+            // already running: show its card, or clicking Dualcast in the Start menu would seem to do nothing
+            System.Threading.EventWaitHandle ev; if (System.Threading.EventWaitHandle.TryOpenExisting("Local\\Dualcast.show", out ev)) ev.Set();
             return;
         }
         var a = new App();
@@ -713,7 +713,7 @@ partial class App
         if (testing) return;
         lock (logLock) try
         {
-            string p = System.IO.Path.Combine(dir, "podpc.log");
+            string p = System.IO.Path.Combine(dir, "dualcast.log");
             if (System.IO.File.Exists(p) && new System.IO.FileInfo(p).Length > 1000000) System.IO.File.Delete(p);
             System.IO.File.AppendAllText(p, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + m + Environment.NewLine);
         }
@@ -854,10 +854,10 @@ partial class App
         foreach (var verb in new[] { "connect", "disconnect", "toggle", "anc", "transparency", "adaptive", "off", "reload-name", "show", "hearboth" })
         {
             string v = verb;
-            var ev = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "Local\\PodPC." + v);
+            var ev = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "Local\\Dualcast." + v);
             System.Threading.ThreadPool.RegisterWaitForSingleObject(ev, (st, to) => ui.BeginInvoke(new Action(() =>
             {
-                if (v == "show") { RenderPopup(); popup.ShowNear(true, 10); return; }        // PodPC opened again from the Start menu
+                if (v == "show") { RenderPopup(); popup.ShowNear(true, 10); return; }        // Dualcast opened again from the Start menu
                 Log("command line: " + v);
                 if (v == "hearboth") { ToggleMix(); return; }
                 if (v == "reload-name")
@@ -871,7 +871,7 @@ partial class App
                     Log("hand-over name is now \"" + handoffName + "\"");
                     return;
                 }
-                if (ModeVerbs.ContainsKey(v)) { if (!AapFresh) Log("noise control needs the PodPC Bluetooth service"); else SetListeningMode(ModeVerbs[v]); return; }
+                if (ModeVerbs.ContainsKey(v)) { if (!AapFresh) Log("noise control needs the Dualcast Bluetooth service"); else SetListeningMode(ModeVerbs[v]); return; }
                 bool c = Connected;
                 if (v == "toggle" || (v == "connect" && !c) || (v == "disconnect" && c)) Toggle(true);
             })), null, -1, false);
@@ -912,7 +912,7 @@ partial class App
         RefreshTray();
     }
 
-    // ---- the Bluetooth adapter can change under us (the PodPCProxy proxy swaps the physical adapter for a
+    // ---- the Bluetooth adapter can change under us (the DualcastProxy proxy swaps the physical adapter for a
     // virtual one and back; a dock or dongle can do the same). Each adapter gives the AirPods their own device
     // entries, so the device node, its container and this PC's address are looked up again whenever the
     // AirPods' present device entry or the radio's address changes. Runs on the sense thread.
@@ -1437,7 +1437,7 @@ partial class App
         diagLast[s.Addr] = s.Raw;
         try
         {
-            string p = System.IO.Path.Combine(dir, "podpc-diag.log");
+            string p = System.IO.Path.Combine(dir, "dualcast-diag.log");
             if (System.IO.File.Exists(p) && new System.IO.FileInfo(p).Length > 2000000) System.IO.File.Delete(p);
             System.IO.File.AppendAllText(p, DateTime.Now.ToString("HH:mm:ss.fff") + " " + s.Addr.ToString("X12") + " rssi " + s.Rssi
                 + " raw " + s.Raw + "  L" + s.L + (s.LEar ? " ear" : "") + (s.LChg ? " chg" : "") + " R" + s.R + (s.REar ? " ear" : "") + (s.RChg ? " chg" : "")
@@ -1579,10 +1579,10 @@ partial class App
         RenderPopup(); popup.ShowNear(true);
     }
 
-    // Windows' BLE scanner. When the radio goes away and comes back (the PodPC service moving the adapter,
+    // Windows' BLE scanner. When the radio goes away and comes back (the Dualcast service moving the adapter,
     // sleep, driver updates) the old watcher object can't scan again, so each restart makes a new one.
     int watcherFails; DateTime watcherLogAt = DateTime.MinValue; string watcherLastErr;
-    // A watcher can also go deaf without stopping: when the Bluetooth service restarts under it (the PodPC
+    // A watcher can also go deaf without stopping: when the Bluetooth service restarts under it (the Dualcast
     // service does that after moving the adapter) it keeps saying "Started" and never delivers again. So one
     // that has heard nothing for 30 s is replaced, and any change of adapter replaces it at once.
     DateTime watcherHeardAt = DateTime.Now, watcherStartedAt = DateTime.Now; DispatcherTimer watcherCheck; int deafRestarts;
@@ -1623,7 +1623,7 @@ partial class App
             watcherFails = 0;
             watcherHeardAt = DateTime.Now;
             if (deafRestarts > 0) { int n = deafRestarts; deafRestarts = 0; if (n >= 1) ui.BeginInvoke(new Action(() => Log("BLE watcher hearing adverts again"))); }
-            bool piped = (DateTime.Now - pipeBleAt).TotalSeconds < 5;      // the PodPC service is delivering these
+            bool piped = (DateTime.Now - pipeBleAt).TotalSeconds < 5;      // the Dualcast service is delivering these
             foreach (var md in e.Advertisement.ManufacturerData)
             {
                 if (md.CompanyId != 0x004C) continue;
@@ -1819,7 +1819,7 @@ partial class App
         menu.Items.Add("Settings\u2026", null, (s, e) => { RenderPopup(); popup.ShowSettings(); });
         menu.Items.Add("Report a problem\u2026", null, (s, e) => ShowReport());
         menu.Items.Add(new WF.ToolStripSeparator());
-        menu.Items.Add("Quit", null, (s, e) => { quitting = true; tray.Visible = false; QuitMix(); StopSqueeze("PodPC closed"); EndHush("PodPC closed"); EndConnectMute(); if (AudioActivity.IsDucked) AudioActivity.Unduck(DuckPath); try { watcher.Stop(); } catch { } Application.Current.Shutdown(); });
+        menu.Items.Add("Quit", null, (s, e) => { quitting = true; tray.Visible = false; QuitMix(); StopSqueeze("Dualcast closed"); EndHush("Dualcast closed"); EndConnectMute(); if (AudioActivity.IsDucked) AudioActivity.Unduck(DuckPath); try { watcher.Stop(); } catch { } Application.Current.Shutdown(); });
         menu.Opening += (s, e) =>
         {
             move.Text = Connected ? popup.PrimaryLabel ?? "Send back to iPhone" : "Use on this PC";

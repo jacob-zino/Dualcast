@@ -68,7 +68,7 @@ partial class Popup
 
     public void PreviewNew(string name, bool over, bool flashing, int step, string text) { previewing = true; ShowNew(name, over, flashing, over ? "red" : ""); if (step > 0) NewState(step, text); closeBtn.Opacity = 1; }
 
-    // debug (--artwork <png>): everything PodPC can draw, on one sheet
+    // debug (--artwork <png>): everything Dualcast can draw, on one sheet
     public static void ArtworkSheet(string png)
     {
         var fg = new SolidColorBrush(Color.FromRgb(245, 245, 247)); var fg2 = new SolidColorBrush(Color.FromRgb(160, 160, 166));

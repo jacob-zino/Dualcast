@@ -1,23 +1,23 @@
-// PodPCSetup.exe: one-click installer and uninstaller for PodPC.
+// DualcastSetup.exe: one-click installer and uninstaller for Dualcast.
 //
 // Built by build-setup.cmd with the C# compiler that ships with Windows. It installs the files it finds next to
-// it. The download people get is a standard Inno Setup package (podpc.iss) that unpacks those files to a
+// it. The download people get is a standard Inno Setup package (dualcast.iss) that unpacks those files to a
 // temporary folder, runs this, and passes its exit code on.
 //
 // What it does, and where:
 //   Always, as you (no admin):
-//     - copies PodPC.exe and hfp.exe to %USERPROFILE%\.airpods-autoswitch\app (the same place
+//     - copies Dualcast.exe and hfp.exe to %USERPROFILE%\.dualcast\app (the same place
 //       install-startup.ps1 used, so existing settings are kept on upgrade)
 //     - Start menu shortcut, optional "start when I sign in" shortcut
 //     - an entry in Settings > Apps > Installed apps, for uninstalling
 //   Only when you tick an option that needs it, after one UAC prompt (the setup re-runs itself elevated):
-//     - "AirPods microphone for calls": hfp.exe copied to C:\Program Files\PodPC and two on-demand
-//       scheduled tasks (\PodPC\HandsFree On/Off) that run it for you with admin rights. The exe they
+//     - "AirPods microphone for calls": hfp.exe copied to C:\Program Files\Dualcast and two on-demand
+//       scheduled tasks (\Dualcast\HandsFree On/Off) that run it for you with admin rights. The exe they
 //       run lives in Program Files, which normal programs cannot change.
 //     - "Mac-style hand-over": installs usbip-win2 with winget if it is missing, then installs the
-//       PodPCProxy service from C:\Program Files\PodPC (PodPCProxy.exe --install-service).
+//       DualcastProxy service from C:\Program Files\Dualcast (DualcastProxy.exe --install-service).
 //
-// Uninstall (Settings > Apps, or PodPCSetup.exe --uninstall) reverses all of it. The service's own
+// Uninstall (Settings > Apps, or DualcastSetup.exe --uninstall) reverses all of it. The service's own
 // uninstaller restores the original Bluetooth driver first. usbip-win2 is left installed: it is someone
 // else's software and may be used by other things.
 
@@ -38,29 +38,29 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("PodPC Setup")]
-[assembly: AssemblyProduct("PodPC")]
-[assembly: AssemblyCompany("jallkay")]
-[assembly: AssemblyDescription("Open source: https://github.com/jallkay/PodPC")]
-[assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyTitle("Dualcast Setup")]
+[assembly: AssemblyProduct("Dualcast")]
+[assembly: AssemblyCompany("Jacob")]
+[assembly: AssemblyDescription("Open source: https://github.com/jacob-zino/Dualcast")]
+[assembly: AssemblyCopyright("MIT License. Based on PodPC by jallkay")]
+[assembly: AssemblyVersion("0.1.0.0")]
 
 static class SetupInfo
 {
-    public const string Version = "0.13.0";
-    public const string Product = "PodPC";
-    public const string Publisher = "jallkay";
-    public const string Url = "https://github.com/jallkay/PodPC";
-    public const string ServiceName = "PodPCProxy";
-    public const string HfpTaskOn = @"\PodPC\HandsFree On";
-    public const string HfpTaskOff = @"\PodPC\HandsFree Off";
-    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PodPC";
+    public const string Version = "0.1.0";
+    public const string Product = "Dualcast";
+    public const string Publisher = "Jacob";
+    public const string Url = "https://github.com/jacob-zino/Dualcast";
+    public const string ServiceName = "DualcastProxy";
+    public const string HfpTaskOn = @"\Dualcast\HandsFree On";
+    public const string HfpTaskOff = @"\Dualcast\HandsFree Off";
+    public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Dualcast";
 
-    public static string AppDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".airpods-autoswitch\app"); } }
-    public static string AppExe { get { return Path.Combine(AppDir, "PodPC.exe"); } }
-    public static string SetupCopy { get { return Path.Combine(AppDir, "PodPCSetup.exe"); } }
-    public static string StartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "PodPC.lnk"); } }
-    public static string StartMenuLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "PodPC.lnk"); } }
+    public static string AppDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".dualcast\app"); } }
+    public static string AppExe { get { return Path.Combine(AppDir, "Dualcast.exe"); } }
+    public static string SetupCopy { get { return Path.Combine(AppDir, "DualcastSetup.exe"); } }
+    public static string StartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Dualcast.lnk"); } }
+    public static string StartMenuLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Dualcast.lnk"); } }
 
     public static string ProgramFilesDir
     {
@@ -68,7 +68,7 @@ static class SetupInfo
         {
             string pf = Environment.GetEnvironmentVariable("ProgramW6432");
             if (string.IsNullOrEmpty(pf)) pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            return Path.Combine(pf, "PodPC");
+            return Path.Combine(pf, "Dualcast");
         }
     }
     public static string AdminLog { get { return Path.Combine(ProgramFilesDir, "setup-admin.log"); } }
@@ -230,7 +230,7 @@ static class Run
     public static void Extract(string name, string path)
     {
         string from = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), name);
-        if (!File.Exists(from)) throw new InvalidOperationException(name + " is missing. Please run the downloaded PodPCSetup.exe again.");
+        if (!File.Exists(from)) throw new InvalidOperationException(name + " is missing. Please run the downloaded DualcastSetup.exe again.");
         if (string.Equals(Path.GetFullPath(from), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) return;
         string tmp = path + ".new";
         File.Copy(from, tmp, true);
@@ -253,7 +253,7 @@ static class Run
 
     public static void StopApp()
     {
-        foreach (var p in Process.GetProcessesByName("PodPC"))
+        foreach (var p in Process.GetProcessesByName("Dualcast"))
             try { p.Kill(); p.WaitForExit(5000); } catch { }
     }
 
@@ -311,7 +311,7 @@ static class AdminTasks
         {
             Directory.CreateDirectory(SetupInfo.ProgramFilesDir);   // inherits Program Files' ACL: only admins can write
             log = new StreamWriter(SetupInfo.AdminLog, true, Encoding.UTF8);
-            Log("---- PodPCSetup " + SetupInfo.Version + " " + string.Join(" ", args));
+            Log("---- DualcastSetup " + SetupInfo.Version + " " + string.Join(" ", args));
             string mac = Arg(args, "--mac");
             if (mac != null && !Regex.IsMatch(mac, "^[0-9A-F]{12}$")) { Log("bad --mac"); return 2; }
 
@@ -336,7 +336,7 @@ static class AdminTasks
         finally { if (log != null) log.Dispose(); }
     }
 
-    // "active": hfp.exe looks up which pair PodPC is using at that moment, so the tasks work for every pair.
+    // "active": hfp.exe looks up which pair Dualcast is using at that moment, so the tasks work for every pair.
     static int HandsFree(string sid)
     {
         string hfp = Path.Combine(SetupInfo.ProgramFilesDir, "hfp.exe");
@@ -346,7 +346,7 @@ static class AdminTasks
             string xml =
 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-"  <RegistrationInfo><Description>Lets PodPC switch the AirPods microphone (hands-free) " + state.ToLowerInvariant() + ". Runs only when PodPC asks.</Description></RegistrationInfo>\r\n" +
+"  <RegistrationInfo><Description>Lets Dualcast switch the AirPods microphone (hands-free) " + state.ToLowerInvariant() + ". Runs only when Dualcast asks.</Description></RegistrationInfo>\r\n" +
 "  <Principals><Principal id=\"Author\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
 "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>" +
 "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT1M</ExecutionTimeLimit><StartWhenAvailable>true</StartWhenAvailable></Settings>\r\n" +
@@ -355,7 +355,7 @@ static class AdminTasks
             string file = Path.Combine(SetupInfo.ProgramFilesDir, "task-" + state + ".xml");
             File.WriteAllText(file, xml, Encoding.Unicode);
             string outp;
-            int r = Run.Capture("schtasks.exe", "/create /f /tn \"\\PodPC\\HandsFree " + state + "\" /xml \"" + file + "\"", out outp, 60000);
+            int r = Run.Capture("schtasks.exe", "/create /f /tn \"\\Dualcast\\HandsFree " + state + "\" /xml \"" + file + "\"", out outp, 60000);
             try { File.Delete(file); } catch { }
             Log("schtasks HandsFree " + state + " -> " + r + " " + outp.Trim());
             if (r != 0) return 10;
@@ -393,11 +393,11 @@ static class AdminTasks
         }
 
         // Extract next to the installed copy and let the service's own installer stop the old service and copy it into place.
-        string fresh = Path.Combine(SetupInfo.ProgramFilesDir, "PodPCProxy.setup.exe");
-        Run.Extract("PodPCProxy.exe", fresh);
+        string fresh = Path.Combine(SetupInfo.ProgramFilesDir, "DualcastProxy.setup.exe");
+        Run.Extract("DualcastProxy.exe", fresh);
         string o2;
         int rc = Run.Capture(fresh, "--install-service" + (mac != null ? " --mac " + mac : "") + (allowHid ? " --allow-classic-hid" : ""), out o2, 300000);
-        Log("PodPCProxy --install-service -> " + rc + "\r\n" + o2.Trim());
+        Log("DualcastProxy --install-service -> " + rc + "\r\n" + o2.Trim());
         try { File.Delete(fresh); } catch { }
         return rc == 0 ? 0 : rc == 3 ? 22 : 21;
     }
@@ -405,20 +405,20 @@ static class AdminTasks
     static int Uninstall()
     {
         int rc = 0;
-        string hci = Path.Combine(SetupInfo.ProgramFilesDir, "PodPCProxy.exe");
+        string hci = Path.Combine(SetupInfo.ProgramFilesDir, "DualcastProxy.exe");
         if (Probe.ServiceInstalled())
         {
             if (!File.Exists(hci)) { Log("service installed but " + hci + " is missing"); return 30; }
             string outp;
             int r = Run.Capture(hci, "--uninstall-service", out outp, 300000);
-            Log("PodPCProxy --uninstall-service -> " + r + "\r\n" + outp.Trim());
+            Log("DualcastProxy --uninstall-service -> " + r + "\r\n" + outp.Trim());
             if (r != 0) return 31;   // keep the files: the restore tool is in there
         }
         foreach (string t in new[] { SetupInfo.HfpTaskOn, SetupInfo.HfpTaskOff })
             if (Probe.TaskExists(t)) Log("delete task " + t + " -> " + Run.Quiet("schtasks.exe", "/delete /f /tn \"" + t + "\""));
-        Run.Quiet("schtasks.exe", "/delete /f /tn \"\\PodPC\"");   // the empty folder, if Windows lets us
+        Run.Quiet("schtasks.exe", "/delete /f /tn \"\\Dualcast\"");   // the empty folder, if Windows lets us
 
-        foreach (string f in new[] { "PodPCProxy.exe", "hfp.exe" })
+        foreach (string f in new[] { "DualcastProxy.exe", "hfp.exe" })
         {
             string p = Path.Combine(SetupInfo.ProgramFilesDir, f);
             try { if (File.Exists(p)) File.Delete(p); }
@@ -447,7 +447,7 @@ class SetupForm : Form
 
     public SetupForm()
     {
-        Text = "PodPC " + SetupInfo.Version + " setup";
+        Text = "Dualcast " + SetupInfo.Version + " setup";
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.White; Font = Body;
@@ -456,7 +456,7 @@ class SetupForm : Form
         try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
 
         int x = 28, w = 504, y = 24;
-        Add(new Label { Text = "PodPC", Font = new Font("Segoe UI Semibold", 20f), AutoSize = true, Location = new Point(x - 2, y) });
+        Add(new Label { Text = "Dualcast", Font = new Font("Segoe UI Semibold", 20f), AutoSize = true, Location = new Point(x - 2, y) });
         y += 46;
         Add(new Label { Text = "AirPods that switch between your iPhone and this PC, like on a Mac.", ForeColor = Color.FromArgb(90, 90, 100), AutoSize = true, Location = new Point(x, y) });
         y += 44;
@@ -475,7 +475,7 @@ class SetupForm : Form
         Add(again);
         y += 44;
 
-        startup.Text = "Start PodPC when I sign in"; startup.Checked = true; startup.SetBounds(x, y, w, 26); Add(startup); y += 32;
+        startup.Text = "Start Dualcast when I sign in"; startup.Checked = true; startup.SetBounds(x, y, w, 26); Add(startup); y += 32;
         mic.Text = "Use the AirPods microphone for calls (Teams, Zoom, Discord...)"; mic.Checked = true; mic.SetBounds(x, y, w, 26); Add(mic); y += 32;
         proxy.Text = "Mac-style hand-over: \u201CMoved to Mac\u201D, noise control, faster switching";
         proxy.SetBounds(x, y, w, 26); Add(proxy); y += 28;
@@ -502,7 +502,7 @@ class SetupForm : Form
         foreach (var p in pods) podsBox.Items.Add(p);
         if (pods.Count > 0)
         {
-            podsLabel.Text = pods.Count == 1 ? "Your AirPods:" : "Start with which AirPods? PodPC works with all " + pods.Count + ".";
+            podsLabel.Text = pods.Count == 1 ? "Your AirPods:" : "Start with which AirPods? Dualcast works with all " + pods.Count + ".";
             string used = Installer.CurrentMac();       // updating: start on the pair that's already in use
             int at = used == null ? -1 : pods.FindIndex(x => x.Mac == used);
             podsBox.SelectedIndex = Math.Max(0, at); podsBox.Visible = true; pairLink.Visible = false;
@@ -566,8 +566,8 @@ class SetupForm : Form
                 var a = MessageBox.Show(this, "Also paired over Bluetooth: " + string.Join(", ", hid.Distinct()) + ".\r\n\r\n"
                     + "Switch " + (hid.Count == 1 ? "it" : "them") + " on now, and leave " + (hid.Count == 1 ? "it" : "them") + " on until setup has finished. "
                     + "If " + (hid.Count == 1 ? "it's" : "they're") + " off when the hand-over starts, Windows may forget the pairing, and you'd have to pair again.\r\n\r\n"
-                    + "Yes: go ahead with the hand-over.\r\nNo: install PodPC without it.",
-                    "PodPC setup", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                    + "Yes: go ahead with the hand-over.\r\nNo: install Dualcast without it.",
+                    "Dualcast setup", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                 if (a == DialogResult.Cancel) return;
                 if (a == DialogResult.Yes) allowHid = true; else wantProxy = false;
             }
@@ -593,11 +593,11 @@ class SetupForm : Form
                     else problems.Add(AdminProblem(rc.Value) + "\r\n\r\nDetails:\r\n" + Run.AdminLogTail(12));
                 }
 
-                Say("Installing PodPC\u2026");
+                Say("Installing Dualcast\u2026");
                 Installer.InstallUser(p, wantStartup);
-                done.Insert(0, "PodPC installed");
+                done.Insert(0, "Dualcast installed");
                 Installer.Launch(p);
-                Say(problems.Count == 0 ? "Done: " + string.Join(", ", done) + ".\r\nPodPC is in the system tray (click ^ by the clock if you can't see it)." : "Installed, with a problem:");
+                Say(problems.Count == 0 ? "Done: " + string.Join(", ", done) + ".\r\nDualcast is in the system tray (click ^ by the clock if you can't see it)." : "Installed, with a problem:");
             }
             catch (Exception e) { problems.Add(e.Message); Say("Setup failed."); }
             finally { BeginInvoke(new Action(() =>
@@ -605,7 +605,7 @@ class SetupForm : Form
                 UseWaitCursor = false; busy = false;
                 close.Text = "Close"; close.Enabled = true; AcceptButton = close;
                 if (problems.Count > 0)
-                    MessageBox.Show(this, string.Join("\r\n\r\n", problems), "PodPC setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, string.Join("\r\n\r\n", problems), "Dualcast setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             })); }
         }) { IsBackground = true }.Start();
     }
@@ -631,9 +631,9 @@ static class Installer
         Run.StopApp();
         Thread.Sleep(400);
         Directory.CreateDirectory(SetupInfo.AppDir);
-        Run.Extract("PodPC.exe", SetupInfo.AppExe);
+        Run.Extract("Dualcast.exe", SetupInfo.AppExe);
         Run.Extract("hfp.exe", Path.Combine(SetupInfo.AppDir, "hfp.exe"));
-        // PodPC remembers which pair it was using, so the shortcuts don't name one; this sets where it starts.
+        // Dualcast remembers which pair it was using, so the shortcuts don't name one; this sets where it starts.
         if (CurrentMac() != p.Mac) { SetSetting("mac", p.Mac); SetSetting("model", p.Model); }
         if (p.Colour != null) SetSetting("colour_for", p.Mac + "," + p.Colour);
         foreach (string doc in new[] { "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md" })
@@ -687,7 +687,7 @@ static class Installer
         File.WriteAllLines(f, lines);
     }
 
-    // PodPCSetup --install --mac 001122334455 [--model 2027] [--colour red] [--no-startup] [--mic] [--handover [--allow-hid]] [--no-launch]
+    // DualcastSetup --install --mac 001122334455 [--model 2027] [--colour red] [--no-startup] [--mic] [--handover [--allow-hid]] [--no-launch]
     // No window. Without --mac it starts with the pair the installed app uses, or the first paired AirPods. Exit code 0 = everything
     // installed; 3 = no AirPods found; 4 = permission declined; 22 = a Bluetooth controller or keyboard is paired and --allow-hid wasn't given; otherwise the admin step's code. With 4 or above the basic
     // app is still installed.
@@ -730,12 +730,12 @@ static class Installer
 
     public static int Uninstall(bool quiet)
     {
-        if (!quiet && MessageBox.Show("Remove PodPC from this PC?\r\n\r\nIf Mac-style hand-over is installed, your original Bluetooth driver is put back first.",
-                "Uninstall PodPC", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 1;
+        if (!quiet && MessageBox.Show("Remove Dualcast from this PC?\r\n\r\nIf Mac-style hand-over is installed, your original Bluetooth driver is put back first.",
+                "Uninstall Dualcast", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return 1;
 
         Run.StopApp();
         bool needAdmin = Probe.ServiceInstalled() || Probe.TaskExists(SetupInfo.HfpTaskOn) || Probe.TaskExists(SetupInfo.HfpTaskOff)
-                         || File.Exists(Path.Combine(SetupInfo.ProgramFilesDir, "PodPCProxy.exe"));
+                         || File.Exists(Path.Combine(SetupInfo.ProgramFilesDir, "DualcastProxy.exe"));
         if (needAdmin)
         {
             int? rc = Run.Elevated("--admin --admin-uninstall");
@@ -744,8 +744,8 @@ static class Installer
                 if (!quiet)
                     MessageBox.Show(rc == null
                         ? "Uninstall needs permission to remove the hand-over service and restore your Bluetooth driver. Nothing was removed."
-                        : "The hand-over service couldn't be removed cleanly, so PodPC was left installed (your Bluetooth restore tool is still in C:\\Program Files\\PodPC).\r\n\r\nDetails:\r\n" + Run.AdminLogTail(12),
-                        "Uninstall PodPC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        : "The hand-over service couldn't be removed cleanly, so Dualcast was left installed (your Bluetooth restore tool is still in C:\\Program Files\\Dualcast).\r\n\r\nDetails:\r\n" + Run.AdminLogTail(12),
+                        "Uninstall Dualcast", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 2;
             }
         }
@@ -759,13 +759,13 @@ static class Installer
         Directory.SetCurrentDirectory(Path.GetTempPath());
         string self = Assembly.GetExecutingAssembly().Location;
         if (self.StartsWith(SetupInfo.AppDir + "\\", StringComparison.OrdinalIgnoreCase))
-            try { File.Move(self, Path.Combine(Path.GetTempPath(), "PodPC-removed-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".exe")); } catch { }
+            try { File.Move(self, Path.Combine(Path.GetTempPath(), "Dualcast-removed-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".exe")); } catch { }
         for (int i = 0; i < 10 && Directory.Exists(SetupInfo.AppDir); i++)
             try { Directory.Delete(SetupInfo.AppDir, true); } catch { Thread.Sleep(300); }
 
         if (!quiet)
-            MessageBox.Show("PodPC has been removed." + (needAdmin ? "\r\n\r\nusbip-win2 was left installed. Remove it from Settings \u203A Apps if nothing else uses it." : ""),
-                "Uninstall PodPC", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Dualcast has been removed." + (needAdmin ? "\r\n\r\nusbip-win2 was left installed. Remove it from Settings \u203A Apps if nothing else uses it." : ""),
+                "Uninstall Dualcast", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 }

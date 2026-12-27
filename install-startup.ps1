@@ -1,20 +1,20 @@
-# Installs PodPC to %USERPROFILE%\.airpods-autoswitch\app, starts it at login (Startup
+# Installs Dualcast to %USERPROFILE%\.dualcast\app, starts it at login (Startup
 # shortcut) and starts it now. Run build.cmd first. Re-run after rebuilding.
-# Uninstall: tray icon > Quit, delete "PodPC" from shell:startup, delete %USERPROFILE%\.airpods-autoswitch
+# Uninstall: tray icon > Quit, delete "Dualcast" from shell:startup, delete %USERPROFILE%\.dualcast
 # -Mac picks which paired AirPods to use (Bluetooth address, no colons); otherwise the one already
 # configured, else the first paired AirPods found.
 param([string]$Mac = '')
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
-$app = Join-Path $env:USERPROFILE '.airpods-autoswitch\app'
-if (-not (Test-Path (Join-Path $src 'PodPC.exe'))) { throw 'Run build.cmd first' }
+$app = Join-Path $env:USERPROFILE '.dualcast\app'
+if (-not (Test-Path (Join-Path $src 'Dualcast.exe'))) { throw 'Run build.cmd first' }
 
 # stop the running copy
-Get-Process PodPC -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process Dualcast -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
 New-Item -ItemType Directory -Force $app | Out-Null
-Copy-Item (Join-Path $src 'PodPC.exe') $app -Force
+Copy-Item (Join-Path $src 'Dualcast.exe') $app -Force
 Copy-Item (Join-Path $src 'hfp.exe') $app -Force
 
 $cfg = Join-Path $app 'settings.txt'
@@ -31,8 +31,8 @@ $model = (@($pods | Where-Object Mac -eq $Mac) + [pscustomobject]@{ Model = '202
 $args0 = "--mac $Mac --model $model"
 
 $startup = [Environment]::GetFolderPath('Startup')
-$exe = Join-Path $app 'PodPC.exe'
-$sh = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'PodPC.lnk'))
+$exe = Join-Path $app 'Dualcast.exe'
+$sh = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'Dualcast.lnk'))
 $sh.TargetPath = $exe
 $sh.Arguments = $args0
 $sh.WorkingDirectory = $app
@@ -42,5 +42,5 @@ $sh.Save()
 Start-Process -FilePath $exe -ArgumentList "$args0 --show" -WorkingDirectory $app
 Start-Sleep 3
 "Installed: $exe"
-"Running: " + [bool](Get-Process PodPC -ErrorAction SilentlyContinue)
-"Startup shortcut: " + (Join-Path $startup 'PodPC.lnk')
+"Running: " + [bool](Get-Process Dualcast -ErrorAction SilentlyContinue)
+"Startup shortcut: " + (Join-Path $startup 'Dualcast.lnk')

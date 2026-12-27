@@ -57,7 +57,7 @@ sealed class VolumeMemory
 partial class App
 {
     // ------------------------------------------------------------------ sharing with an iPhone AND an iPad (or a Mac)
-    // AirPods hold two connections. PodPC keeps one of them so that switching is quick, which is fine with one iPhone: it
+    // AirPods hold two connections. Dualcast keeps one of them so that switching is quick, which is fine with one iPhone: it
     // has the other. With two more Apple devices there is no room left for the second one, and Apple's own switching
     // between them stops (github issue 2). So a pair seen with two or more others is let go once this PC is done with it;
     // it then comes back the ordinary way, a second or two slower.
@@ -128,7 +128,7 @@ partial class App
     // ------------------------------------------------------------------ squeeze to mute on calls
     // While a call app uses the microphone, single squeezes are reported to this PC instead of being acted on by the
     // AirPods (Apple's "raw gestures" setting, bit 0). Each one mutes or unmutes the microphone Windows gives to calls.
-    // Both are put back when the call ends, when the AirPods leave, and when PodPC starts again after being cut off.
+    // Both are put back when the call ends, when the AirPods leave, and when Dualcast starts again after being cut off.
     const int RawGestures = 0x39, SingleSqueeze = 5;
     bool squeezeMute; volatile bool squeezeOn; int squeezeWas; string mutedMic; DateTime squeezedAt = DateTime.MinValue;
     string MicMutePath { get { return Path.Combine(dir, "mic-muted.txt"); } }
@@ -171,8 +171,8 @@ partial class App
         AudioRouting.SetMute(id, mute);
         try { if (mute) File.WriteAllText(MicMutePath, id); else File.Delete(MicMutePath); } catch { }
     }
-    void RestoreMic()          // PodPC was closed while it had the microphone muted
+    void RestoreMic()          // Dualcast was closed while it had the microphone muted
     {
-        try { if (File.Exists(MicMutePath)) { AudioRouting.SetMute(File.ReadAllText(MicMutePath), false); File.Delete(MicMutePath); Log("microphone back on (PodPC restarted)"); } } catch { }
+        try { if (File.Exists(MicMutePath)) { AudioRouting.SetMute(File.ReadAllText(MicMutePath), false); File.Delete(MicMutePath); Log("microphone back on (Dualcast restarted)"); } } catch { }
     }
 }

@@ -30,7 +30,7 @@ partial class Popup
     readonly TextBlock devHint = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 12, 4, 0), LineHeight = 16 };
     List<DeviceItem> devItems = new List<DeviceItem>(); string devSig = "", editing;
     TextBox editBox;
-    const string UsualHint = "Click a pair to use it. PodPC also changes pair by itself when another one connects.";
+    const string UsualHint = "Click a pair to use it. Dualcast also changes pair by itself when another one connects.";
 
     internal static readonly string[][] ColourNames = {
         new[] { "red", "(PRODUCT)RED" }, new[] { "midnight", "Midnight" }, new[] { "starlight", "Starlight" }, new[] { "blue", "Blue" }, new[] { "purple", "Purple" }, new[] { "orange", "Orange" },

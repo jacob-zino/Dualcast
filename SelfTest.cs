@@ -1,4 +1,4 @@
-// PodPC.exe --selftest <out>: checks the noise control and Smart listening rules against a pretend pair of AirPods.
+// Dualcast.exe --selftest <out>: checks the noise control and Smart listening rules against a pretend pair of AirPods.
 // Needs no Bluetooth and changes no settings. Exit code = number of failures.
 using System;
 using System.Collections.Generic;
@@ -74,7 +74,7 @@ partial class App
         ok("reads the adapter's state from the service, and an older service still works", d1 && lk.Bluetooth == null && lk.AapOpen && lk.AclHandle == 5);
 
         // every setting survives being saved and read back, with an ignore= line in the middle and one broken line
-        string td = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podpc-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(td);
+        string td = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "dualcast-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(td);
         string set = System.IO.Path.Combine(td, "settings.txt");
         var w1 = new App { dir = td, mac = "001122334455", model = 0x202D, auto = false, releaseAfter = 77.5, minRssi = -71, earPause = false, earPauseMode = "both", trayBattery = true, hfMode = "on",
             smartSaved = true, smartPending = true, smartWasMode = 3, smartWasVolume = 1, fpL = 70, fpR = 60, fpC = 20, fpAt = new DateTime(2026, 12, 23, 11, 59, 28), handoffName = "iPad", colour = "red", form = "overear",
@@ -141,7 +141,7 @@ partial class App
         ok("an address that key doesn't match is judged as before", p.mine != null);
         // picked by hand: wearing the old pair doesn't undo it, putting it on again later does
         p.keyHit = true; p.mine = null; p.pairChangedAt = DateTime.MinValue; b.WornAt = DateTime.Now; p.ConsiderPairs();
-        ok("put on after that: PodPC turns to it", p.mac == B);
+        ok("put on after that: Dualcast turns to it", p.mac == B);
         var a1 = p.FindPair(A); a1.Irk = null; a1.Auto = 1; a1.Adv = new PodState { LEar = true, REar = true, Rssi = -40, At = DateTime.Now }; a1.WornAt = DateTime.Now.AddSeconds(-60); p.pairChangedAt = DateTime.Now.AddSeconds(-30); p.mine = null;
         p.ConsiderPairs(); ok("still wearing the one you put down: stays on your pick", p.mac == B);
         a1.LinkedAt = DateTime.Now.AddSeconds(-60); a1.Linked = true; p.ConsiderPairs(); ok("nor does its old connection", p.mac == B);
@@ -157,9 +157,9 @@ partial class App
         lk.SetWant(B); ok("after turning to it, everything it said arrives", lk.AapOpen && got.Count == 2 && got[1] == "0400040006000001");
         lk = new AapLink(); lk.SetWant(A); lk.Handle("status aap=1 handle=5 safe=0 rx=0 tx=0 scan=-1 disc=-1 bt=ok err=-"); ok("an older service still works", lk.AapOpen && lk.Pod == null);
 
-        // the first pair ever, found after PodPC started: that one is yours
+        // the first pair ever, found after Dualcast started: that one is yours
         p = make(0x2027); p.mac = ""; p.UpdatePairs(new List<Found> { new Found { Mac = A, Model = 0x2027, WinName = "x" } });
-        ok("AirPods paired after PodPC started: picked up, and they come over by themselves", p.mac == A && p.auto && !p.autoUnset && p.FindPair(A).Paired);
+        ok("AirPods paired after Dualcast started: picked up, and they come over by themselves", p.mac == A && p.auto && !p.autoUnset && p.FindPair(A).Paired);
         p.UpdatePairs(new List<Found> { new Found { Mac = A, Model = 0x2027, WinName = "x" }, new Found { Mac = B, Model = 0x202D, WinName = "y" } });
         ok("a second pair is added, not switched to", p.mac == A && p.pairs.Count == 2 && p.FindPair(B).Auto == -1);
         p.UpdatePairs(new List<Found>()); ok("the adapter away for a moment: nothing is forgotten", p.FindPair(A).Paired && p.FindPair(B).Paired);
@@ -187,7 +187,7 @@ partial class App
         n2.WinName = n1.WinName; ok("same name too: numbered", p.TitleOf(n1) == "AirPods Pro 3" && p.TitleOf(n2) == "AirPods Pro 3 (2)");
         p.RenameDevice(B, "  Gym pair\r\n "); ok("your own name wins", p.TitleOf(n2) == "Gym pair" && p.TitleOf(n1) == "AirPods Pro 3");
         p.RenameDevice(A, "Work"); ok("the card shows it at once", p.devName == "Work"); p.RenameDevice(A, ""); ok("emptied: back to the usual name", p.devName == "AirPods Pro 3" && n1.Name == "");
-        var n3 = p.EnsurePair(C, 0x2FFF); n3.WinName = "Brand new AirPods"; ok("a model PodPC doesn't know: the name from Windows", p.TitleOf(n3) == "Brand new AirPods" && ModelName(new Pair { Model = 0x2FFF }) == "AirPods");
+        var n3 = p.EnsurePair(C, 0x2FFF); n3.WinName = "Brand new AirPods"; ok("a model Dualcast doesn't know: the name from Windows", p.TitleOf(n3) == "Brand new AirPods" && ModelName(new Pair { Model = 0x2FFF }) == "AirPods");
         ok("Known devices lists them all, unpaired last", string.Join(",", p.DeviceItems().Select(i => i.Title + (i.Current ? "*" : "") + (i.CanUse ? "+" : "") + (i.CanRemove ? "-" : ""))) == "AirPods Pro 3*+,Gym pair-,Brand new AirPods-");
 
         // the other Apple devices
@@ -211,7 +211,7 @@ partial class App
         ok("card: " + card(5) + " / " + card(9) + " / " + card(8), card(5) == "Playing on your iPhone" && card(9) == "Playing on another device" && card(8) == "On another device");
 
         // settings.txt and devices.txt
-        string td = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podpc-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(td);
+        string td = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "dualcast-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(td);
         string set = System.IO.Path.Combine(td, "settings.txt");
         System.IO.File.WriteAllLines(set, new[] { "mac=" + A, "model=2027", "auto=1", "colour=blue", "fingerprint=70,60,20261226120000,50", "smart=1" });      // as 0.11 wrote it
         var u = new App { dir = td }; u.LoadSettings(); ok("settings from 0.11 carry over", u.mac == A && u.auto && !u.autoUnset && u.colour == "blue" && u.fpL == 70 && u.smartSaved && u.pairs.Count == 1);
@@ -266,7 +266,7 @@ partial class App
 
         // sharing with an iPhone and an iPad: letting go
         Func<bool, bool, bool, bool, bool, bool, bool, double, bool> lg = (sh, li, aw2, pi, bu, pl, ca, id) => ShouldLetGo(sh, li, aw2, pi, bu, pl, ca, id, 60);
-        ok("one iPhone: PodPC keeps its connection, as before", !lg(false, true, true, false, false, false, false, 9999));
+        ok("one iPhone: Dualcast keeps its connection, as before", !lg(false, true, true, false, false, false, false, 9999));
         ok("iPhone and iPad: lets go 20 s after the sound moved away, or 60 s after the PC went quiet", lg(true, true, true, false, false, false, false, 21) && !lg(true, true, true, false, false, false, false, 19) && lg(true, true, false, false, false, false, false, 61) && !lg(true, true, false, false, false, false, false, 59));
         ok("never while playing, on a call, switching, or when you asked to keep them", !lg(true, true, false, false, false, true, false, 999) && !lg(true, true, true, false, false, false, true, 999) && !lg(true, true, true, false, true, false, false, 999) && !lg(true, true, false, true, false, false, false, 999));
         ok("asked to keep them, but the iPhone took them since: lets go", lg(true, true, true, true, false, false, false, 21));
@@ -384,7 +384,7 @@ partial class App
         p = make(0x2027); p.mac = A; p.selfMac = "00:00:00:00:00:01"; p.EnsurePair(A, 0x2027); foreach (var hx in new[] { H1, H2 }) { p.aap.Connected = new List<string> { p.selfMac, hx }; p.NoteHosts(); }
         says(p, 0x06, 1); p.linkedHere = true; p.connectedAt = p.lastSound = q0.AddSeconds(-500); p.mixStep = 3; p.ShareTick(q0, true, false, false); ok("hear both, shared pair: not let go", p.Shared && p.lastActionKind == "");
         var ew = AudioActivity.ReadEars(new[] { AudioActivity.EarLine("app|x", new[] { 0.5f, 1f }), "broken", "a,b|bad" }); ok("one AirPod each: what each app had is kept", ew.Count == 1 && ew["app|x"].SequenceEqual(new[] { 0.5f, 1f }) && AudioActivity.OneEar(ew["app|x"], 0).SequenceEqual(new[] { 0.5f, 0f }) && AudioActivity.OneEar(ew["app|x"], 1).SequenceEqual(new[] { 0f, 1f }));
-        string mdir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podpc-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(mdir); var ms1 = new App { dir = mdir, mac = A, mixEach = true }; ms1.SaveSettings(); var ms2 = new App { dir = mdir }; ms2.LoadSettings(); ok("one AirPod each is remembered", ms2.mixEach); try { System.IO.Directory.Delete(mdir, true); } catch { }
+        string mdir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "dualcast-selftest-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(mdir); var ms1 = new App { dir = mdir, mac = A, mixEach = true }; ms1.SaveSettings(); var ms2 = new App { dir = mdir }; ms2.LoadSettings(); ok("one AirPod each is remembered", ms2.mixEach); try { System.IO.Directory.Delete(mdir, true); } catch { }
 
         string acc = new Popup().CheckAccess();
         ok("keyboard and screen readers (things to press per page): " + acc, !acc.Contains("page 0:") && !acc.Contains("NO") && !acc.Contains("CAN'T") && acc.EndsWith("mic On, then Off, esc to page 1, esc to page 0"));

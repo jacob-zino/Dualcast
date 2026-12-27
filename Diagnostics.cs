@@ -1,12 +1,12 @@
-// Diagnostics.cs - over-ear (AirPods Max) handling, "Teach PodPC", connection metrics and the
+// Diagnostics.cs - over-ear (AirPods Max) handling, "Teach Dualcast", connection metrics and the
 // one-click problem report, so a model or PC nobody has tested can be fixed from a single zip file.
 //
-//   Teach PodPC (on the card's settings page): a one-minute guided check. You put the headphones on, take them off and
-//   put them in the Smart Case; PodPC records the adverts in each state and works out which bit means
+//   Teach Dualcast (on the card's settings page): a one-minute guided check. You put the headphones on, take them off and
+//   put them in the Smart Case; Dualcast records the adverts in each state and works out which bit means
 //   "on your head" and which means "in the Smart Case". The result goes in settings.txt (worn_bit,
 //   smart_case_bit) and is used from then on.
 //
-//   Report a problem (tray menu): writes PodPC-report-<date>.zip to the Desktop with the logs, settings,
+//   Report a problem (tray menu): writes Dualcast-report-<date>.zip to the Desktop with the logs, settings,
 //   metrics and a system summary. Bluetooth addresses, the Windows user name and the PC name are replaced
 //   before anything is written. With report_dir= in settings.txt (e.g. a shared OneDrive folder) a copy
 //   goes there too.
@@ -23,12 +23,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-[assembly: System.Reflection.AssemblyTitle("PodPC")]
-[assembly: System.Reflection.AssemblyProduct("PodPC")]
-[assembly: System.Reflection.AssemblyCompany("jallkay")]
-[assembly: System.Reflection.AssemblyDescription("AirPods switching between iPhone and Windows. Open source: https://github.com/jallkay/PodPC")]
-[assembly: System.Reflection.AssemblyCopyright("MIT License")]
-[assembly: System.Reflection.AssemblyVersion("0.13.0.0")]
+[assembly: System.Reflection.AssemblyTitle("Dualcast")]
+[assembly: System.Reflection.AssemblyProduct("Dualcast")]
+[assembly: System.Reflection.AssemblyCompany("Jacob")]
+[assembly: System.Reflection.AssemblyDescription("AirPods switching between iPhone and Windows. Open source: https://github.com/jacob-zino/Dualcast")]
+[assembly: System.Reflection.AssemblyCopyright("MIT License. Based on PodPC by jallkay")]
+[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
 
 partial class App
 {
@@ -108,7 +108,7 @@ partial class App
     }
 
     // ------------------------------------------------------------------ metrics
-    // Counted since PodPC started; written to metrics.txt every 15 minutes and into every report.
+    // Counted since Dualcast started; written to metrics.txt every 15 minutes and into every report.
     int mTakeTries, mTakeOk, mTakeFail, mAapUp, mAapDown, mEvents;
     readonly List<double> mTakeSecs = new List<double>();
     DateTime mTakeAt = DateTime.MinValue, mTroubleShown = DateTime.MinValue;
@@ -130,7 +130,7 @@ partial class App
             if (mRecentFails.Count >= 2 && (now - mTroubleShown).TotalHours > 20 && !replay)
             {
                 mTroubleShown = now;
-                eventMsg = "Having trouble? Right-click PodPC \u203A Report a problem"; eventUntil = now.AddSeconds(8);
+                eventMsg = "Having trouble? Right-click Dualcast \u203A Report a problem"; eventUntil = now.AddSeconds(8);
                 RenderPopup(); popup.ShowNear(false, 8);
             }
         }
@@ -140,7 +140,7 @@ partial class App
     string MetricsText()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("PodPC metrics since " + started.ToString("yyyy-MM-dd HH:mm") + " (" + (DateTime.Now - started).TotalHours.ToString("0.0") + " h)");
+        sb.AppendLine("Dualcast metrics since " + started.ToString("yyyy-MM-dd HH:mm") + " (" + (DateTime.Now - started).TotalHours.ToString("0.0") + " h)");
         sb.AppendLine("model " + model.ToString("X4") + " " + devName + (OverEar ? " (over-ear)" : "") + (aap.Model != null ? ", reports " + aap.Model : "") + (aap.Firmware != null ? ", firmware " + aap.Firmware : ""));
         sb.AppendLine("switch to PC: tried " + mTakeTries + ", worked " + mTakeOk + ", no audio " + mTakeFail);
         if (mTakeSecs.Count > 0)
@@ -163,7 +163,7 @@ partial class App
         metricsTimer.Start();
     }
 
-    // ------------------------------------------------------------------ Teach PodPC
+    // ------------------------------------------------------------------ Teach Dualcast
     TeachSession teach;
 
     void ShowTeach()
@@ -197,7 +197,7 @@ partial class App
             {
                 string zip = CreateReport(note);
                 System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + zip + "\"");
-                return "Saved to your Desktop:\n" + Path.GetFileName(zip) + "\n\nSend this file to whoever set up PodPC. Bluetooth addresses and names in it are hidden."
+                return "Saved to your Desktop:\n" + Path.GetFileName(zip) + "\n\nSend this file to whoever set up Dualcast. Bluetooth addresses and names in it are hidden."
                     + (reportDir != "" && Directory.Exists(reportDir) ? "\n\nA copy is also in " + reportDir + "." : "");
             }
             catch (Exception ex) { Log("report failed: " + ex.Message); return "Couldn't create the report: " + ex.Message; }
@@ -210,7 +210,7 @@ partial class App
         Log("report requested" + (string.IsNullOrEmpty(note) ? "" : ": " + note.Replace("\r", " ").Replace("\n", " ")));
         try { File.WriteAllText(Path.Combine(dir, "metrics.txt"), MetricsText()); } catch { }
         string desk = folder ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        string zip = Path.Combine(desk, "PodPC-report-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".zip");
+        string zip = Path.Combine(desk, "Dualcast-report-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".zip");
         var red = new Redactor(mac, selfMac, pairs.SelectMany(p => new[] { p.Name, p.WinName }).Concat(hosts.Values.SelectMany(h => new[] { h.Name, h.Called })));
         using (var fs = File.Create(zip))
         using (var za = new ZipArchive(fs, ZipArchiveMode.Create))
@@ -223,7 +223,7 @@ partial class App
             add("what-happened.txt", string.IsNullOrEmpty(note) ? "(no description)" : note);
             add("system.txt", SystemSummary());
             add("metrics.txt", MetricsText());
-            foreach (string f in new[] { "podpc.log", "podpc-diag.log", "aap-learn.log", "status.txt" })
+            foreach (string f in new[] { "dualcast.log", "dualcast-diag.log", "aap-learn.log", "status.txt" })
             {
                 string p = Path.Combine(dir, f);
                 if (File.Exists(p)) add(f, Tail(p, 1500000));
@@ -233,7 +233,7 @@ partial class App
                 add("settings.txt", string.Join(Environment.NewLine, File.ReadAllLines(set).Where(l => !l.StartsWith("keys=") && !l.StartsWith("fingerprint="))));
             foreach (string t in Directory.GetFiles(dir, "teach-*.txt").OrderBy(x => x).Reverse().Take(5)) add(Path.GetFileName(t), File.ReadAllText(t));
             string pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            string hci = Path.Combine(pd, @"PodPC\hci.log");
+            string hci = Path.Combine(pd, @"Dualcast\hci.log");
             if (File.Exists(hci)) try { add("hci.log", Tail(hci, 1500000)); } catch { }
         }
         if (folder == null && reportDir != "" && Directory.Exists(reportDir))
@@ -255,7 +255,7 @@ partial class App
     string SystemSummary()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("PodPC " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version + ", built " + File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd HH:mm"));
+        sb.AppendLine("Dualcast " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version + ", built " + File.GetLastWriteTime(System.Reflection.Assembly.GetExecutingAssembly().Location).ToString("yyyy-MM-dd HH:mm"));
         try
         {
             using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
@@ -286,7 +286,7 @@ partial class App
         try
         {
             foreach (var sc in System.ServiceProcess.ServiceController.GetServices())
-                if (sc.ServiceName == "PodPCProxy" || sc.ServiceName == "bthserv")
+                if (sc.ServiceName == "DualcastProxy" || sc.ServiceName == "bthserv")
                     sb.AppendLine("service " + sc.ServiceName + ": " + sc.Status);
         }
         catch { }
@@ -331,7 +331,7 @@ partial class App
     }
 }
 
-// ------------------------------------------------------------------ what Teach PodPC records and works out
+// ------------------------------------------------------------------ what Teach Dualcast records and works out
 sealed class TeachSession
 {
     public int Step;                                      // 0 worn, 1 off and held, 2 in the Smart Case
@@ -377,13 +377,13 @@ sealed class TeachSession
         if (Worn != null) sb.AppendLine("Learned: 'on your head' is " + Describe(Worn) + ".");
         else sb.AppendLine(adverts[0].Count < 2 || adverts[1].Count < 2
             ? "Not enough adverts to learn 'on your head'. Keep the headphones near the PC and try again."
-            : "Couldn't find a signal for 'on your head' in the adverts; PodPC will rely on the defaults (and on the proxy, if it's installed).");
+            : "Couldn't find a signal for 'on your head' in the adverts; Dualcast will rely on the defaults (and on the proxy, if it's installed).");
         if (adverts[2].Count >= 2)
         {
             SmartCase = Separating(adverts[2], adverts[1]);
             sb.AppendLine(SmartCase != null ? "Learned: 'in the Smart Case' is " + Describe(SmartCase) + "." : "Couldn't find a signal for the Smart Case.");
         }
-        else sb.AppendLine("The headphones went quiet in the Smart Case (that's normal: they sleep), so PodPC treats silence as 'put away'.");
+        else sb.AppendLine("The headphones went quiet in the Smart Case (that's normal: they sleep), so Dualcast treats silence as 'put away'.");
         for (int i = 0; i < 3; i++)
             if (aapEar[i].Count > 0) sb.AppendLine("Proxy ear reports in step " + (i + 1) + ": " + string.Join(", ", aapEar[i].Distinct()));
         return sb.ToString().TrimEnd();
@@ -420,14 +420,14 @@ sealed class TeachWindow : Window
 
     public TeachWindow(bool overEar, string name)
     {
-        Title = "Teach PodPC"; Width = 460; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
+        Title = "Teach Dualcast"; Width = 460; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = true;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         say = overEar
             ? new[] { "Put your " + name + " on your head.", "Take them off and hold them in your hand.", "Put them in the Smart Case." }
             : new[] { "Put both AirPods in your ears.", "Take them out and hold them in your hand.", "Put them in the case and leave the lid open." };
         var sp = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
-        big.Text = "Let PodPC learn your " + name + ".";
+        big.Text = "Let Dualcast learn your " + name + ".";
         small.Text = "Three steps of 8 seconds each. Keep them within a metre or two of this PC. This only listens to what they broadcast and changes nothing on them.";
         sp.Children.Add(big); sp.Children.Add(small);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -475,7 +475,7 @@ sealed class TeachWindow : Window
         if (StepStarted != null) StepStarted(-1);
         string r = Finished != null ? Finished() : "";
         big.Text = "Done";
-        small.Text = r + "\n\nIf something still looks wrong, right-click PodPC \u203A Report a problem.";
+        small.Text = r + "\n\nIf something still looks wrong, right-click Dualcast \u203A Report a problem.";
         skip.Visibility = Visibility.Collapsed;
         go.Content = "Close"; go.IsEnabled = true;
     }

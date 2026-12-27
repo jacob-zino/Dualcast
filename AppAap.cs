@@ -1,4 +1,4 @@
-// PodPC: the AAP side of the app (only active while the PodPCProxy service is running).
+// Dualcast: the AAP side of the app (only active while the DualcastProxy service is running).
 //
 // With the service, this PC speaks Apple's AirPods protocol and, with Apple's vendor id in its Bluetooth
 // Device ID, the AirPods stay connected to the iPhone AND this PC at once ("two-host" mode, like a Mac).
@@ -60,7 +60,7 @@ partial class App
         link.ServiceUp += up => ui.BeginInvoke(new Action(() =>
         {
             serviceUp = up;
-            Log(up ? "PodPCProxy service connected" : "PodPCProxy service gone (BLE-only mode)");
+            Log(up ? "DualcastProxy service connected" : "DualcastProxy service gone (BLE-only mode)");
             if (!up) { aap.OwnsConnection = -1; keysRequested = false; }
             else if (mac != "") link.SendLine("target " + mac);
             CheckBluetooth();
@@ -96,7 +96,7 @@ partial class App
     DateTime radioGoneAt = DateTime.MinValue, btMovingAt = DateTime.MinValue;   // MinValue: it's there / not moving
     volatile bool radioSwitchedOff;
 
-    // service: what the PodPC service says (null without it); gone: seconds without a radio, -1 when there is one;
+    // service: what the Dualcast service says (null without it); gone: seconds without a radio, -1 when there is one;
     // moving: seconds the service has been at it; off: Bluetooth is switched off in Windows
     internal static Bt BluetoothState(string service, double gone, double moving, bool off)
     {

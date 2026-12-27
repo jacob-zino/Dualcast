@@ -1,5 +1,5 @@
 // hfp.exe  on|off|status <MAC>|active
-// "active" is the pair PodPC is using now (mac= in its settings.txt): the scheduled tasks use it, so they work for every pair.
+// "active" is the pair Dualcast is using now (mac= in its settings.txt): the scheduled tasks use it, so they work for every pair.
 // Turns the AirPods' Hands-Free (call) service on or off for this PC, the same switch as
 // Control Panel > Devices and Printers > AirPods > Properties > Services > "Handsfree Telephony".
 // Changing it needs admin. The result is written to hfp-result.txt next to the exe, because an
@@ -7,12 +7,12 @@
 using System;
 using System.Runtime.InteropServices;
 
-[assembly: System.Reflection.AssemblyTitle("PodPC microphone switch")]
-[assembly: System.Reflection.AssemblyProduct("PodPC")]
-[assembly: System.Reflection.AssemblyCompany("jallkay")]
-[assembly: System.Reflection.AssemblyDescription("Turns the AirPods microphone on or off. Open source: https://github.com/jallkay/PodPC")]
-[assembly: System.Reflection.AssemblyCopyright("MIT License")]
-[assembly: System.Reflection.AssemblyVersion("0.13.0.0")]
+[assembly: System.Reflection.AssemblyTitle("Dualcast microphone switch")]
+[assembly: System.Reflection.AssemblyProduct("Dualcast")]
+[assembly: System.Reflection.AssemblyCompany("Jacob")]
+[assembly: System.Reflection.AssemblyDescription("Turns the AirPods microphone on or off. Open source: https://github.com/jacob-zino/Dualcast")]
+[assembly: System.Reflection.AssemblyCopyright("MIT License. Based on PodPC by jallkay")]
+[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
 
 static class Hfp
 {
@@ -41,13 +41,13 @@ static class Hfp
 
     static string Active()
     {
-        string f = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".airpods-autoswitch\app\settings.txt");
+        string f = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @".dualcast\app\settings.txt");
         foreach (string line in System.IO.File.ReadAllLines(f))
         {
             string m = line.StartsWith("mac=") ? line.Substring(4).Trim() : "";
             if (System.Text.RegularExpressions.Regex.IsMatch(m, "^[0-9A-Fa-f]{12}$")) return m;
         }
-        throw new Exception("PodPC hasn't chosen any AirPods yet");
+        throw new Exception("Dualcast hasn't chosen any AirPods yet");
     }
 
     static int Main(string[] args)

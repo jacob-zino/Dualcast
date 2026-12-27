@@ -1,4 +1,4 @@
-// PodPCProxy: protects the PC's Bluetooth pairings while the radio is behind the proxy.
+// DualcastProxy: protects the PC's Bluetooth pairings while the radio is behind the proxy.
 //
 // Behind the proxy Windows sees the radio as a new adapter and installs every paired device again. For a
 // classic HID device (game controller, classic keyboard/mouse) that install starts with an "initial connection";

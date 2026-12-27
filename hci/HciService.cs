@@ -1,13 +1,13 @@
 // Ported from Gumko/airpods-native-win (MIT), crates/airpods-hci-service/src/main.rs, scm.rs and ipc_server.rs
 // (paired-AirPods discovery from crates/airpods-transport/src/pnp.rs; service setup from scripts/service.ps1).
 //
-// PodPCProxy.exe: the HCI proxy host.
+// DualcastProxy.exe: the HCI proxy host.
 //   --status                          read-only report (adapter, backup, AirPods, usbip-win2, service, self-tests)
 //   --selftest                        pure in-memory self-tests
 //   --restore-bluetooth [--force]     put the Bluetooth adapter back on its original driver (Administrator)
 //   --run-console [--auto-takeover] [--mac XXXXXXXXXXXX]   run the proxy in this console (Ctrl+C restores)
 //   --service [--mac ...]             Windows service entry point (SCM only)
-//   --install-service [--mac ...]     install + start service "PodPCProxy" (Administrator)
+//   --install-service [--mac ...]     install + start service "DualcastProxy" (Administrator)
 //   --uninstall-service               restore Bluetooth, then delete the service (Administrator)
 //
 // C# 5 only (csc from .NET Framework 4).
@@ -29,7 +29,7 @@ using Microsoft.Win32.SafeHandles;
 
 // ================================================================ logging
 // Never blocks the caller (sink callbacks run under the MITM lock): lines are queued and written by one
-// background thread to the console, %ProgramData%\PodPC\hci.log and the pipe clients ("log <text>").
+// background thread to the console, %ProgramData%\Dualcast\hci.log and the pipe clients ("log <text>").
 public static class HciLog
 {
     static readonly object gate = new object();
@@ -365,12 +365,12 @@ public static class HciAirPods
 }
 
 // ================================================================ named pipe server (ipc_server.rs)
-// \\.\pipe\PodPCProxy, UTF-8 lines. Interactive users + SYSTEM + Administrators; remote clients rejected.
+// \\.\pipe\DualcastProxy, UTF-8 lines. Interactive users + SYSTEM + Administrators; remote clients rejected.
 // Broadcasts never block: each client has a bounded queue and its own writer thread with a write timeout;
 // a client that falls behind is disconnected.
 public sealed class HciPipeServer : IHciSink
 {
-    public const string PipeName = "PodPCProxy";
+    public const string PipeName = "DualcastProxy";
     const int MaxClients = 16;
 
     readonly object gate = new object();
@@ -867,9 +867,9 @@ public sealed class HciPipeClient
 // ================================================================ the proxy host (main.rs)
 public static class HciProgram
 {
-    public const string ServiceName = "PodPCProxy";
-    public const string ServiceDisplay = "PodPC Bluetooth proxy";
-    public const string ExeName = "PodPCProxy.exe";
+    public const string ServiceName = "DualcastProxy";
+    public const string ServiceDisplay = "Dualcast Bluetooth proxy";
+    public const string ExeName = "DualcastProxy.exe";
     const int MaxSupervisorFailures = 3;
     const double HealthySessionSecs = 5;
 
@@ -940,17 +940,17 @@ public static class HciProgram
     static void Usage()
     {
         Console.WriteLine(
-            "PodPCProxy - AirPods AAP proxy for the PC's own Bluetooth radio (inbox WinUSB + usbip-win2;\n" +
+            "DualcastProxy - AirPods AAP proxy for the PC's own Bluetooth radio (inbox WinUSB + usbip-win2;\n" +
             "no test signing, no BIOS changes, Secure Boot stays on).\n\n" +
-            "  PodPCProxy --status                          read-only report\n" +
-            "  PodPCProxy --allow-classic-hid               start even though a Bluetooth controller or keyboard is paired (Admin)\n" +
-            "  PodPCProxy --selftest                        in-memory self-tests\n" +
-            "  PodPCProxy --restore-bluetooth [--force]     put the Bluetooth adapter back on its own driver (Admin)\n" +
-            "  PodPCProxy --repair-bluetooth                remove WinUSB leftovers from the adapter and re-plug it (Admin)\n" +
-            "  PodPCProxy --run-console [--auto-takeover] [--mac XXXXXXXXXXXX]\n" +
+            "  DualcastProxy --status                          read-only report\n" +
+            "  DualcastProxy --allow-classic-hid               start even though a Bluetooth controller or keyboard is paired (Admin)\n" +
+            "  DualcastProxy --selftest                        in-memory self-tests\n" +
+            "  DualcastProxy --restore-bluetooth [--force]     put the Bluetooth adapter back on its own driver (Admin)\n" +
+            "  DualcastProxy --repair-bluetooth                remove WinUSB leftovers from the adapter and re-plug it (Admin)\n" +
+            "  DualcastProxy --run-console [--auto-takeover] [--mac XXXXXXXXXXXX]\n" +
             "                                               run the proxy here; Ctrl+C restores Bluetooth (Admin)\n" +
-            "  PodPCProxy --install-service [--mac ...]     install + start the PodPCProxy service (Admin)\n" +
-            "  PodPCProxy --uninstall-service               restore Bluetooth, remove the service (Admin)\n\n" +
+            "  DualcastProxy --install-service [--mac ...]     install + start the DualcastProxy service (Admin)\n" +
+            "  DualcastProxy --uninstall-service               restore Bluetooth, remove the service (Admin)\n\n" +
             "Safety: scoped USB/IP detach; 3 unclean exits in 10 minutes restore the native driver and refuse;\n" +
             "every exit path (Ctrl+C, service stop, shutdown, crash) restores the original Bluetooth driver.");
     }
@@ -1002,7 +1002,7 @@ public static class HciProgram
                 catch (Exception e)
                 {
                     ok = false;
-                    HciLog.Info("[main] RESTORE FAILED: " + e.Message + " -- run PodPCProxy.exe --restore-bluetooth as Administrator");
+                    HciLog.Info("[main] RESTORE FAILED: " + e.Message + " -- run DualcastProxy.exe --restore-bluetooth as Administrator");
                 }
             }
             cleanupDone = true;
@@ -1053,10 +1053,10 @@ public static class HciProgram
             if (!force)
             {
                 Console.Error.WriteLine("ERROR: a proxy or driver operation is running. Press Ctrl+C in its console, or, if it is hung,");
-                Console.Error.WriteLine("       end PodPCProxy.exe in Task Manager and retry (or add --force).");
+                Console.Error.WriteLine("       end DualcastProxy.exe in Task Manager and retry (or add --force).");
                 return 1;
             }
-            Console.Error.WriteLine("WARNING: --force: restoring although another PodPCProxy holds the guard.");
+            Console.Error.WriteLine("WARNING: --force: restoring although another DualcastProxy holds the guard.");
         }
         try
         {
@@ -1101,7 +1101,7 @@ public static class HciProgram
         HciLog.EnableFile();
         if (!DriverSwap.AcquireGuard())
         {
-            Console.Error.WriteLine("ERROR: another PodPCProxy proxy or driver operation is already running.");
+            Console.Error.WriteLine("ERROR: another DualcastProxy proxy or driver operation is already running.");
             return 1;
         }
         ctrlHandler = OnConsoleCtrl;
@@ -1126,7 +1126,7 @@ public static class HciProgram
         HciLog.Info("[service] starting (" + Assembly.GetExecutingAssembly().Location + ")");
         if (!DriverSwap.AcquireGuard())
         {
-            HciLog.Info("[service] another PodPCProxy (console proxy or restore) is running; service exits");
+            HciLog.Info("[service] another DualcastProxy (console proxy or restore) is running; service exits");
             onRunning();
             return 0;
         }
@@ -1446,7 +1446,7 @@ public static class HciProgram
     // ---------------------------------------------------------------- --status (read-only) / --selftest
     static int Status(string mac)
     {
-        Console.WriteLine("=== PodPC HCI proxy status (read-only) ===");
+        Console.WriteLine("=== Dualcast HCI proxy status (read-only) ===");
         Console.WriteLine("  Elevated        : " + (DriverSwap.IsElevated() ? "yes" : "no"));
         DriverBackup b = null;
         try
@@ -1734,7 +1734,7 @@ static class HciServiceSetup
         {
             string pf = Environment.GetEnvironmentVariable("ProgramW6432");
             if (string.IsNullOrEmpty(pf)) pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            return Path.Combine(pf, "PodPC");
+            return Path.Combine(pf, "Dualcast");
         }
     }
     public static string InstalledExe { get { return Path.Combine(InstallDir, HciProgram.ExeName); } }
@@ -1865,9 +1865,9 @@ static class HciServiceSetup
             }
         }
         // The original PodPC's proxy would hold the same adapter under another name and guard.
-        if (System.ServiceProcess.ServiceController.GetServices().Any(s => s.ServiceName.Equals("Pod" + "PCProxy", StringComparison.OrdinalIgnoreCase)))
+        if (System.ServiceProcess.ServiceController.GetServices().Any(s => s.ServiceName.Equals("PodPCProxy", StringComparison.OrdinalIgnoreCase)))
         {
-            Console.Error.WriteLine("ERROR: the original Pod" + "PC proxy is installed on this PC. Uninstall that app first (Settings > Apps); it restores Bluetooth.");
+            Console.Error.WriteLine("ERROR: the original PodPC proxy is installed on this PC. Uninstall that app first (Settings > Apps); it restores Bluetooth.");
             return 1;
         }
         if (DriverSwap.FindUsbip() == null)
@@ -1918,7 +1918,7 @@ static class HciServiceSetup
             }
             try
             {
-                Config2String(svc, 1, "Lets PodPC talk to AirPods (AAP) through the PC's own Bluetooth radio using inbox WinUSB + usbip-win2. "
+                Config2String(svc, 1, "Lets Dualcast talk to AirPods (AAP) through the PC's own Bluetooth radio using inbox WinUSB + usbip-win2. "
                     + "Stopping it restores the original Bluetooth driver.");
                 Config2Int(svc, 3, 1);          // SERVICE_CONFIG_DELAYED_AUTO_START_INFO
                 SetFailureActions(svc, "\"" + InstalledExe + "\" --restore-bluetooth");
@@ -1948,7 +1948,7 @@ static class HciServiceSetup
                 sc.Refresh();
                 if (sc.Status != ServiceControllerStatus.Running) throw new InvalidOperationException("the service stopped during startup");
             }
-            Console.WriteLine("OK: service running. Status: PodPCProxy.exe --status; log: " + Path.Combine(DriverSwap.StateDir, "hci.log"));
+            Console.WriteLine("OK: service running. Status: DualcastProxy.exe --status; log: " + Path.Combine(DriverSwap.StateDir, "hci.log"));
             return 0;
         }
         catch (Exception e)
@@ -1959,7 +1959,7 @@ static class HciServiceSetup
             if (DriverSwap.AcquireGuard(30000))
             {
                 try { Console.WriteLine(DriverSwap.Restore(false)); }
-                catch (Exception r) { Console.Error.WriteLine("RESTORE ERROR: " + r.Message + " -- run PodPCProxy.exe --restore-bluetooth"); }
+                catch (Exception r) { Console.Error.WriteLine("RESTORE ERROR: " + r.Message + " -- run DualcastProxy.exe --restore-bluetooth"); }
                 finally { DriverSwap.ReleaseGuard(); }
             }
             return 1;
@@ -1994,7 +1994,7 @@ static class HciServiceSetup
         catch (Exception e)
         {
             Console.Error.WriteLine("ERROR: Bluetooth could not be verified (" + e.Message + "). The service was NOT removed (set to manual start).");
-            Console.Error.WriteLine("       Run PodPCProxy.exe --restore-bluetooth, then --uninstall-service again.");
+            Console.Error.WriteLine("       Run DualcastProxy.exe --restore-bluetooth, then --uninstall-service again.");
             return 1;
         }
         finally { DriverSwap.ReleaseGuard(); }

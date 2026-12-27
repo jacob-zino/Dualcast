@@ -1,4 +1,4 @@
-// PodPC HCI service: Device ID rewrite for the AirPods link only.
+// Dualcast HCI service: Device ID rewrite for the AirPods link only.
 //
 // AirPods only use "two-host" mode (stay connected to the iPhone and this PC at once, hand audio over with
 // "Moved to ...") with hosts whose Bluetooth Device ID record says vendor 0x004C (Apple, Bluetooth SIG source).
