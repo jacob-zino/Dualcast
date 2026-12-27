@@ -417,7 +417,7 @@ partial class Popup : Window
     public void ShowNear(bool byUser, double seconds)
     {
         if (!byUser && (!IsVisible || hiding) && (!PopUps || FullScreenBusy())) return;
-        if (!byUser && DateTime.Now < quietUntil && (!IsVisible || hiding) && !(page == 3 && newStep == 0 && !offer)) return;      // just closed with the x
+        if (!byUser && DateTime.Now < quietUntil && (!IsVisible || hiding) && !(page == 3 && newStep == 0)) return;      // just closed with the x
         if (byUser) { userOpened = true; quietUntil = DateTime.MinValue; }
         bool wasHidden = !IsVisible || hiding || Opacity < 0.05;
         hiding = false;
@@ -580,10 +580,8 @@ partial class Popup : Window
             sn.SavePreview(System.IO.Path.Combine(dir, "11-settings-basic" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
             var hb = new Popup(); hb.SetLightForPreview(lt); hb.previewing = true; hb.SetSettings(false, false, 3); hb.SetNotes("Off until you've used these on this PC once.", "Xbox Wireless Controller", "Studio pair"); hb.OpenSettings(true);
             hb.SavePreview(System.IO.Path.Combine(dir, "13-settings-controller" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "Connected to this PC", wb);
-            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, false, true, true, true); mo.ShowPage(4);
+            var mo = new Popup(); mo.SetLightForPreview(lt); mo.previewing = true; mo.SetOptions(true, true, true, true, false, true, true, true); mo.ShowPage(4);
             mo.SavePreview(System.IO.Path.Combine(dir, "17-more" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "", wb);
-            var of = new Popup(); of.SetLightForPreview(lt); of.previewing = true; of.ShowOffer("Tell you about new versions?", "PodPC would ask GitHub once a day. It sends nothing about you, and never installs anything by itself.", "Yes please", "No thanks", null, null);
-            of.SavePreview(System.IO.Path.Combine(dir, "18-updates-question" + sfx + ".png"), st(78, true, 77, true, 50, false, false), "", wb);
             var bo = new Popup(); bo.SetLightForPreview(lt); bo.PrimaryLabel = "Turn on Bluetooth";
             bo.SavePreview(System.IO.Path.Combine(dir, "19-bluetooth-off" + sfx + ".png"), null, "Bluetooth is off", wb);
             foreach (int stp in new[] { 0, 1, 2 })
@@ -803,7 +801,7 @@ partial class Popup : Window
     readonly ClickBorder backBtn = RoundButton("\uE76B", 11, "Back"); readonly Border setGroup = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(16, 4, 14, 4) };
     readonly TextBlock setTitle = new TextBlock { Text = "Settings", FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 1) };
     readonly Border setLine = new Border { Height = 1 };
-    readonly ClickText foot = new ClickText { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock foot = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
     readonly ClickText reportLink = Link("Report a problem"), teachLink = Link("Teach PodPC"), moreLink = Link("More options");
     SettingRow autoRow, smartRow; NavRow devicesRow; readonly Border setLine2 = new Border { Height = 1 }; string autoNote, heldBack, devicesNote = "";
     bool smartOn; int smartState = 1;
@@ -840,9 +838,7 @@ partial class Popup : Window
         teachLink.MouseLeftButtonUp += delegate { if (TeachClicked != null) TeachClicked(); };
         moreLink.MouseLeftButtonUp += delegate { ShowPage(4); };
         teachLink.Margin = moreLink.Margin = new Thickness(16, 0, 0, 0);
-        Access.Button(foot, "PodPC", 4); SetUpdate(null);
-        foot.Cursor = Cursors.Hand; foot.ToolTip = "See what's new and check for updates (opens GitHub)"; foot.Background = Brushes.Transparent;
-        foot.MouseLeftButtonUp += delegate { try { System.Diagnostics.Process.Start("https://github.com/jallkay/PodPC/releases/latest"); } catch { } };
+        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; foot.Text = "PodPC " + ver.Major + "." + ver.Minor;
         DockPanel.SetDock(foot, Dock.Right); bottom.Children.Add(foot);
         bottom.Children.Add(reportLink); bottom.Children.Add(moreLink); bottom.Children.Add(teachLink);
         setPane = new DockPanel { Visibility = Visibility.Collapsed, LastChildFill = false };
@@ -874,7 +870,6 @@ partial class Popup : Window
         setTitle.Foreground = fg; foot.Foreground = fg2; setLine.Background = setLine2.Background = Track;
         devicesRow.Set(devicesNote == "" ? "Your AirPods and their names." : devicesNote, fg, fg2);
         setGroup.Background = new SolidColorBrush(light ? Color.FromArgb(0x7A, 255, 255, 255) : Color.FromArgb(0x18, 255, 255, 255));
-        if (newer) foot.Foreground = new SolidColorBrush(light ? Color.FromRgb(0, 102, 204) : Color.FromRgb(90, 170, 255));
         reportLink.Foreground = teachLink.Foreground = moreLink.Foreground = new SolidColorBrush(light ? Color.FromRgb(0, 102, 204) : Color.FromRgb(90, 170, 255));
         teachLink.Visibility = CanTeach ? Visibility.Visible : Visibility.Collapsed;
         autoRow.Set(auto, true, autoNote ?? "Play something on this PC and your " + (overEar ? "headphones" : "AirPods") + " come over.", fg, fg2, light, animate);
@@ -917,7 +912,7 @@ partial class Popup : Window
         // The front stays in the layout, so the card keeps its size while it turns to the settings and back.
         mainPane.Visibility = to == 0 ? Visibility.Visible : Visibility.Hidden;
         setPane.Visibility = to == 1 ? Visibility.Visible : Visibility.Collapsed; devPane.Visibility = to == 2 ? Visibility.Visible : Visibility.Collapsed;
-        newPane.Visibility = to == 3 ? Visibility.Visible : Visibility.Collapsed; if (to == 3) PaintNew(); else offer = false;
+        newPane.Visibility = to == 3 ? Visibility.Visible : Visibility.Collapsed; if (to == 3) PaintNew();
         morePane.Visibility = to == 4 ? Visibility.Visible : Visibility.Collapsed; if (to == 4) UpdateMore(false);
         FocusPage();
         FrameworkElement show = to == 0 ? mainPane : to == 1 ? setPane : to == 2 ? devPane : to == 3 ? (FrameworkElement)newPane : morePane;

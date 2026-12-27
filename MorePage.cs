@@ -10,7 +10,7 @@ using System.Windows.Media;
 
 partial class Popup
 {
-    public event Action<string, bool> OptionSwitched;             // popups, pause, mic, tray, updates
+    public event Action<string, bool> OptionSwitched;             // popups, pause, mic, tray
     public bool PopUps = true;                                    // cards that come up by themselves
 
     DockPanel morePane; readonly ClickBorder moreBack = RoundButton("\uE76B", 11, "Back to settings");
@@ -26,8 +26,7 @@ partial class Popup
         new[] { "pause", "Pause when you take one out", "And carry on when it's back in.", "Keeps playing." },
         new[] { "mic", "AirPods microphone on calls", "Your voice goes through the AirPods, and the sound drops to call quality.", "Calls use this PC's own microphone, so the sound stays at full quality." },
         new[] { "squeeze", "Squeeze to mute on calls", "Squeeze once to mute the microphone, and again to unmute.", "A squeeze does what it always does." },
-        new[] { "tray", "Battery on the tray icon", "Shows the lower of the two.", "Shows two AirPods." },
-        new[] { "updates", "Tell me about updates", "Asks GitHub once a day. Never installs anything.", "PodPC doesn't go online." } };
+        new[] { "tray", "Battery on the tray icon", "Shows the lower of the two.", "Shows two AirPods." } };
 
     void BuildMore()
     {
@@ -48,11 +47,11 @@ partial class Popup
         morePane.Children.Add(head); morePane.Children.Add(moreGroup);
     }
 
-    public void SetOptions(bool popups, bool pause, bool mic, bool squeeze, bool tray, bool updates, bool service, bool both = false, bool each = false, string bothNote = null)
+    public void SetOptions(bool popups, bool pause, bool mic, bool squeeze, bool tray, bool service, bool both = false, bool each = false, string bothNote = null)
     {
         optionOn["both"] = both; optionOn["each"] = each; bothSays = bothNote;
         PopUps = popups;
-        optionOn["popups"] = popups; optionOn["pause"] = pause; optionOn["mic"] = mic; optionOn["squeeze"] = squeeze && service; handOver = service; optionOn["tray"] = tray; optionOn["updates"] = updates;
+        optionOn["popups"] = popups; optionOn["pause"] = pause; optionOn["mic"] = mic; optionOn["squeeze"] = squeeze && service; handOver = service; optionOn["tray"] = tray;
         UpdateMore(page == 4);
     }
 
@@ -64,32 +63,6 @@ partial class Popup
         moreGroup.Background = new SolidColorBrush(light ? Color.FromArgb(0x7A, 255, 255, 255) : Color.FromArgb(0x18, 255, 255, 255));
         foreach (var l in moreLines) l.Background = Track;
         foreach (var o in OptionText) options[o[0]].Set(optionOn[o[0]], o[0] != "squeeze" || handOver, o[0] == "squeeze" && !handOver ? "Needs Mac-style hand-over. Run PodPC Setup to add it." : o[0] == "both" && bothSays != null ? bothSays : optionOn[o[0]] ? o[2] : o[3], Fg, Fg2, light, animate);
-    }
-
-    // The version in the corner of the settings; it turns into the way to a newer one.
-    public void SetUpdate(string version)
-    {
-        var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-        foot.Text = version == null ? "PodPC " + v.Major + "." + v.Minor : "Get PodPC " + version;
-        newer = version != null; AutomationProperties.SetName(foot, version == null ? foot.Text + ". See what's new on GitHub" : foot.Text + " from GitHub");
-        UpdateSettings(false);
-    }
-    bool newer;
-
-    // ------------------------------------------------------------------ a question or some news, on the same card as new AirPods
-    Action offerYes, offerNo; string offerYesText, offerNoText; bool offer;
-    public void ShowOffer(string title, string text, string yes, string no, Action onYes, Action onNo)
-    {
-        newArt.Children.Clear();
-        newArt.Children.Add(Both(PodKind(artModel), 104));
-        newTitle.Text = title; offer = true; offerYesText = yes; offerNoText = no; offerYes = onYes; offerNo = onNo;
-        ShowPage(3); NewState(0, text);
-    }
-    internal string newTitleText { get { return newTitle.Text; } }
-    void AnswerOffer(bool yes)
-    {
-        var a = yes ? offerYes : offerNo; offer = false; offerYes = offerNo = null;
-        FadeOut(); if (a != null) a();
     }
 
     // ------------------------------------------------------------------ keyboard: where Tab starts on each page
@@ -106,7 +79,7 @@ partial class Popup
     {
         var log = new List<string>();
         Left = Top = -5000; Opacity = 0; Show();
-        SetModes(true, 2, true, true); SetSettings(true, false, 1); SetOptions(true, true, true, false, false, false, true);
+        SetModes(true, 2, true, true); SetSettings(true, false, 1); SetOptions(true, true, true, false, false, true);
         SetDevices(new List<DeviceItem> { new DeviceItem { Id = "A", Title = "One", Kind = "buds", Current = true, CanUse = true }, new DeviceItem { Id = "B", Title = "Two", Kind = "overear", CanUse = true } });
         for (int pg = 0; pg <= 4; pg++)
         {

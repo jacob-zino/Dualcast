@@ -607,13 +607,6 @@ partial class App
         if (aw >= 0) { Popup.ArtworkSheet(args[aw + 1]); return; }
         int dp = Array.IndexOf(args, "--devices-preview");   // debug: this PC's Known devices page, from the settings in a folder, to a PNG
         if (dp >= 0) { DevicesPreview(args[dp + 1], args[dp + 2]); return; }
-        int uc = Array.IndexOf(args, "--update-check");     // debug: one real check, what came back and how long it took
-        if (uc >= 0)
-        {
-            long ms; string at; try { at = AskForLatest(out ms); } catch (Exception ex) { at = "failed: " + ex.Message; ms = -1; }
-            System.IO.File.WriteAllText(args[uc + 1], "latest: " + at + "\r\ntook " + ms + " ms\r\nnewer than " + Mine + ": " + (NewerThan(at, Mine) ?? "no") + "\r\nnewer than 0.10: " + (NewerThan(at, new Version(0, 10)) ?? "no") + "\r\n");
-            return;
-        }
         int mt = Array.IndexOf(args, "--mic-test");         // debug: records 10 s of what the AirPods' microphone sends (see MicStream.cs)
         if (mt >= 0) { MicStream.Record(args[mt + 1], 10); return; }
         int fu = Array.IndexOf(args, "--find-unpaired");     // debug: 12 s of looking for devices that can be paired, nothing is paired
@@ -752,10 +745,6 @@ partial class App
                 else if (k == "pair") pairOwner = v;
                 else if (k == "squeeze_mute") squeezeMute = v == "1";
                 else if (k == "pop_ups") popUps = v == "1";
-                else if (k == "updates" && v != "") updates = v == "1" ? 1 : 0;
-                else if (k == "updates_asked") updatesAsked = int.Parse(v);
-                else if (k == "updates_told") updateTold = v;
-                else if (k == "updates_checked" && v != "") updateCheckedAt = DateTime.ParseExact(v, "yyyyMMddHHmm", System.Globalization.CultureInfo.InvariantCulture);
                 else if (k == "not_new") foreach (var x in v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) newSilenced.Add(Convert.ToInt32(x, 16));
                 else if (k == "colour_for") colourFor = v;
                 else if (k == "ear_pause") earPause = v == "1";
@@ -795,8 +784,7 @@ partial class App
                 "\r\nsmart=" + (smartSaved ? "1" : "0") + "\r\nsmart_next=" + (smartPending == null ? "" : smartPending.Value ? "1" : "0") + "\r\nsmart_was=" + smartWasMode + "," + smartWasVolume +
                 "\r\ncall_apps=" + string.Join(",", MicUse.CallApps) +
                 "\r\nfingerprint=" + fpL + "," + fpR + "," + fpAt.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture) + "," + fpC + "\r\nhandoff_name=" + handoffName + KeysLine() +
-                "\r\ncolour=" + colour + "\r\nform=" + form + "\r\nworn_bit=" + wornBit + "\r\nsmart_case_bit=" + smartCaseBit + "\r\nreport_dir=" + reportDir + "\r\nsqueeze_mute=" + (squeezeMute ? "1" : "0") + "\r\npop_ups=" + (popUps ? "1" : "0") + "\r\nupdates=" + (updates < 0 ? "" : updates.ToString()) + "\r\nupdates_asked=" + updatesAsked + "\r\nupdates_told=" + updateTold +
-                "\r\nupdates_checked=" + (updateCheckedAt == DateTime.MinValue ? "" : updateCheckedAt.ToString("yyyyMMddHHmm", System.Globalization.CultureInfo.InvariantCulture)) + "\r\nnot_new=" + string.Join(",", newSilenced.Select(x => x.ToString("X4"))) +
+                "\r\ncolour=" + colour + "\r\nform=" + form + "\r\nworn_bit=" + wornBit + "\r\nsmart_case_bit=" + smartCaseBit + "\r\nreport_dir=" + reportDir + "\r\nsqueeze_mute=" + (squeezeMute ? "1" : "0") + "\r\npop_ups=" + (popUps ? "1" : "0") + "\r\nnot_new=" + string.Join(",", newSilenced.Select(x => x.ToString("X4"))) +
                 "\r\n# colour: red (PRODUCT RED), midnight, starlight, blue, purple, orange, silver, spacegray, skyblue, green, pink. form=overear for headphones" +
                 "\r\n# ignore=Spotify,chrome\r\n");
         }
@@ -862,7 +850,7 @@ partial class App
 
         BuildTray();
 
-        StartWatcher(); StartUpdates(); StartHush();
+        StartWatcher(); StartHush();
         foreach (var verb in new[] { "connect", "disconnect", "toggle", "anc", "transparency", "adaptive", "off", "reload-name", "show", "hearboth" })
         {
             string v = verb;
@@ -1785,7 +1773,6 @@ partial class App
         else if (key == "mic") { hfMode = on ? "auto" : "off"; hfActionAt = DateTime.MinValue; }
         else if (key == "squeeze") { squeezeMute = on; if (!on) StopSqueeze("switched off"); }
         else if (key == "tray") { trayBattery = on; traySig = null; }
-        else if (key == "updates") { SetUpdates(on); return; }
         Log("option " + key + " " + (on ? "on" : "off")); SaveSettings(); RefreshTray(); RenderPopup();
     }
 
@@ -1802,7 +1789,7 @@ partial class App
         popup.SetNotes(autoUnset && !auto ? "Off until you've used these on this PC once." : null, heldBackBy, string.Join(", ", pairs.Where(x => x.Paired || x.Mac == mac).Select(TitleOf)));
         string h = TwoHost || linkedHere ? OtherHost() : null; HostDevice hd;
         popup.PrimaryLabel = h != null && Connected && hosts.TryGetValue(h, out hd) && (hd.Name != "" || hd.Kind != "") ? "Send back to " + (hd.Name != "" ? hd.Name : hd.Kind) : bt == Bt.Off && !Connected ? "Turn on Bluetooth" : null;
-        popup.SetOptions(popUps, earPause, hfMode != "off", squeezeMute, trayBattery, updates == 1, serviceUp, MixOn, mixEach, DateTime.Now < mixNoteUntil ? mixNote : null);
+        popup.SetOptions(popUps, earPause, hfMode != "off", squeezeMute, trayBattery, serviceUp, MixOn, mixEach, DateTime.Now < mixNoteUntil ? mixNote : null);
         if (popup.DevicesShown) ShowDevices();
     }
 

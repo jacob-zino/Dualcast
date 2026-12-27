@@ -24,24 +24,23 @@ partial class Popup
         newBtn.Child = newBtnText; Press(newBtn); Access.Button(newBtn, "Connect", 20); Access.Button(notNow, "Not now", 6);
         newBtn.MouseLeftButtonUp += delegate
         {
-            if (offer) { AnswerOffer(true); return; }
             if (newStep == 1) return;
             if (newStep == 2) { FadeOut(); return; }
             if (NewAccepted != null) NewAccepted();
         };
-        notNow.MouseLeftButtonUp += delegate { if (offer) { AnswerOffer(false); return; } if (Dismissed != null) Dismissed(); FadeOut(); };
+        notNow.MouseLeftButtonUp += delegate { if (Dismissed != null) Dismissed(); FadeOut(); };
         newPane = new StackPanel { Visibility = Visibility.Collapsed };
         newPane.Children.Add(newArt); newPane.Children.Add(newTitle); newPane.Children.Add(newText); newPane.Children.Add(newBtn); newPane.Children.Add(notNow);
     }
 
-    public bool OfferingNew { get { return IsVisible && !hiding && page == 3 && newStep == 0 && !offer; } }
+    public bool OfferingNew { get { return IsVisible && !hiding && page == 3 && newStep == 0; } }
 
     // Something is happening on the card that a new one mustn't push away.
     public bool Busy { get { return page == 1 || page == 2 || phase != 0 || (page == 3 ? newStep != 0 : IsMouseOver); } }      // an offer may turn into "ready to connect"
 
     public void ShowNew(string name, bool over, bool flashing, string colour = "", int model = 0)
     {
-        offer = false; newArt.Children.Clear();
+        newArt.Children.Clear();
         if (over) newArt.Children.Add(new Viewbox { Child = MaxGlyph(colour == "" ? "silver" : colour), Stretch = Stretch.Uniform, Height = 118, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         else newArt.Children.Add(Both(PodKind(model), 108));
         newTitle.Text = "New " + name;
@@ -60,8 +59,8 @@ partial class Popup
     {
         if (newPane == null) return;
         newTitle.Foreground = Fg; newText.Foreground = notNow.Foreground = Fg2;
-        notNow.Text = offer ? offerNoText : "Not now"; System.Windows.Automation.AutomationProperties.SetName(notNow, notNow.Text);
-        newBtnText.Text = offer ? offerYesText : newStep == 1 ? (newText.Text.EndsWith("Connecting\u2026") ? "Connecting\u2026" : "Looking for them\u2026") : newStep == 2 ? "Done" : newStep == 3 ? "Try again" : "Connect";
+        notNow.Text = "Not now"; System.Windows.Automation.AutomationProperties.SetName(notNow, notNow.Text);
+        newBtnText.Text = newStep == 1 ? (newText.Text.EndsWith("Connecting\u2026") ? "Connecting\u2026" : "Looking for them\u2026") : newStep == 2 ? "Done" : newStep == 3 ? "Try again" : "Connect";
         newBtn.Background = newStep == 2 ? GlassTint(Green, 0xD8) : GlassTint(Blue, 0xE0); newBtn.BorderBrush = Rim(); newBtn.Cursor = newStep == 1 ? Cursors.Arrow : Cursors.Hand;
         newBtn.Opacity = newStep == 1 ? 0.75 : 1; System.Windows.Automation.AutomationProperties.SetName(newBtn, newBtnText.Text);
         notNow.Visibility = newStep == 0 || newStep == 3 ? Visibility.Visible : Visibility.Hidden;
@@ -138,7 +137,6 @@ partial class Popup
     void CloseByUser()
     {
         quietUntil = DateTime.Now.AddSeconds(15);
-        if (offer) { AnswerOffer(false); return; }
         if (page == 3 && (newStep == 0 || newStep == 3) && NewRefused != null) NewRefused();
         if (Dismissed != null) Dismissed();
         FadeOut();

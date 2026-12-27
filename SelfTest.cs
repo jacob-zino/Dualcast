@@ -227,8 +227,8 @@ partial class App
         s3.SaveSettings(); var s4 = new App { dir = td }; s4.LoadSettings(); ok("and that lasts", s4.mac == B && s4.colour == "red" && s4.autoUnset && s4.FindPair(A).Auto == 1);
         System.IO.File.WriteAllText(System.IO.Path.Combine(td, "devices.txt"), "rubbish\r\n[airpods nonsense]\r\n[airpods " + A + "]\r\nmodel=zz\r\nname=Still here\r\n"); var s5 = new App { dir = td }; s5.LoadSettings();
         ok("a damaged file costs only its bad lines", s5.mac == B && s5.FindPair(A) != null && s5.FindPair(A).Name == "Still here");
-        s5.popUps = false; s5.updates = 1; s5.updatesAsked = 2; s5.updateTold = "0.13.0"; s5.updateCheckedAt = new DateTime(2026, 12, 26, 9, 30, 0);
-        s5.SaveSettings(); var s7 = new App { dir = td }; s7.LoadSettings(); ok("options and the update answer are kept", !s7.popUps && s7.updates == 1 && s7.updatesAsked == 2 && s7.updateTold == "0.13.0" && s7.updateCheckedAt == s5.updateCheckedAt);
+        s5.popUps = false;
+        s5.SaveSettings(); var s7 = new App { dir = td }; s7.LoadSettings(); ok("options are kept", !s7.popUps);
         s5.newSilenced.Add(0x202D); s5.SaveSettings(); var s6 = new App { dir = td }; s6.LoadSettings(); ok("closed cards stay closed after a restart", s6.newSilenced.Count == 1 && s6.newSilenced.Contains(0x202D));
         try { System.IO.Directory.Delete(td, true); } catch { }
 
@@ -356,15 +356,6 @@ partial class App
         // microphone messages
         var mf = AapLink.Hex("0400040058000100" + "0000000000000000000000000000" + "0000000003AABBCC" + "00000000021122"); var mu = MicStream.Units(mf);
         ok("takes the audio frames out of a microphone message", mu.Count == 2 && AapLink.Hex(mu[0]) == "AABBCC" && AapLink.Hex(mu[1]) == "1122" && MicStream.Units(mf.Concat(new byte[] { 1 }).ToArray()) == null && MicStream.Units(new byte[] { 4, 0, 4, 0, 6, 0, 0, 0 }).Count == 0);
-
-        // updates
-        var nowT = new DateTime(2026, 12, 26, 12, 0, 0);
-        ok("no request unless you said yes, and at most one a day", !CheckDue(-1, DateTime.MinValue, nowT) && !CheckDue(0, DateTime.MinValue, nowT) && CheckDue(1, DateTime.MinValue, nowT) && !CheckDue(1, nowT.AddHours(-23), nowT) && CheckDue(1, nowT.AddHours(-25), nowT));
-        const string tag = "https://github.com/jallkay/PodPC/releases/tag/v"; var v12 = new Version(0, 12, 0, 0);
-        ok("newer versions only", NewerThan(tag + "0.13.0", v12) == "0.13.0" && NewerThan(tag + "0.12.1", v12) == "0.12.1" && NewerThan(tag + "1.0", v12) == "1.0" && NewerThan(tag + "0.12.0", v12) == null && NewerThan(tag + "0.9.0", v12) == null);
-        ok("anything else in the answer is ignored", NewerThan(null, v12) == null && NewerThan("https://github.com/login", v12) == null && NewerThan(tag + "9.9.9/../evil", v12) == null && NewerThan(tag + "9", v12) == null);
-        p = make(0x2027); p.mac = A; p.popup.previewing = true; p.TellAboutUpdate("0.13.0"); bool told = p.updateTold == "0.13.0" && p.popup.newTitleText == "PodPC 0.13.0 is out"; p.popup.CloseSettings(); p.popup.ShowOffer("x", "", "", "", null, null); p.TellAboutUpdate("0.13.0");
-        ok("each new version is mentioned once", told && p.popup.newTitleText == "x"); p.popup.Close();
 
         // Bluetooth off, options
         p = make(0x2027); p.mac = A; p.bt = Bt.Off; p.RenderPopup(); string b1 = p.popup.PrimaryLabel; p.bt = Bt.Ok; p.RenderPopup();
